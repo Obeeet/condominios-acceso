@@ -1,0 +1,215 @@
+package com.condominio.backend.service;
+
+import com.condominio.backend.model.Invitacion;
+import com.condominio.backend.model.RegistroAcceso;
+import com.condominio.backend.model.Unidad;
+import com.condominio.backend.model.Usuario;
+import com.condominio.backend.repository.InvitacionRepository;
+import com.condominio.backend.repository.RegistroAccesoRepository;
+import com.condominio.backend.repository.UsuarioRepository;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class AccesoService {
+
+    private static final Set<String> TIPOS_MANUALES_VALIDOS = Set.of("VISITA", "REPARTIDOR", "PROVEEDOR");
+
+    private final InvitacionRepository invitacionRepository;
+    private final RegistroAccesoRepository registroAccesoRepository;
+    private final UnidadService unidadService;
+    private final UsuarioRepository usuarioRepository;
+
+    public AccesoService(
+            InvitacionRepository invitacionRepository,
+            RegistroAccesoRepository registroAccesoRepository,
+            UnidadService unidadService,
+            UsuarioRepository usuarioRepository
+    ) {
+        this.invitacionRepository = invitacionRepository;
+        this.registroAccesoRepository = registroAccesoRepository;
+        this.unidadService = unidadService;
+        this.usuarioRepository = usuarioRepository;
+    }
+
+    public record ValidarQrRequest(
+            @NotBlank(message = "El código QR es obligatorio")
+            String codigoQr,
+            String observaciones
+    ) {}
+
+    public record RegistrarEntradaManualRequest(
+            @NotNull(message = "El id de la unidad es obligatorio")
+            Long unidadId,
+            @NotBlank(message = "El nombre del visitante o repartidor es obligatorio")
+            String nombreVisitante,
+            String empresaVisitante,
+            String tipoVisita,
+            String observaciones
+    ) {}
+
+    public record RegistroAccesoResponse(
+            Long id,
+            Long invitacionId,
+            String codigoQr,
+            Long unidadId,
+            String codigoUnidad,
+            String nombreVisitante,
+            String empresaVisitante,
+            String tipoVisita,
+            String metodoAcceso,
+            String guardiaEntrada,
+            String guardiaSalida,
+            String observaciones,
+            LocalDateTime fechaEntrada,
+            LocalDateTime fechaSalida
+    ) {
+        public static RegistroAccesoResponse fromEntity(RegistroAcceso reg) {
+            return new RegistroAccesoResponse(
+                    reg.getId(),
+                    reg.getInvitacion() != null ? reg.getInvitacion().getId() : null,
+                    reg.getInvitacion() != null ? reg.getInvitacion().getCodigoQr() : null,
+                    reg.getUnidad().getId(),
+                    reg.getUnidad().getCodigo(),
+                    reg.getNombreVisitante(),
+                    reg.getEmpresaVisitante(),
+                    reg.getTipoVisita(),
+                    reg.getMetodoAcceso(),
+                    reg.getGuardiaEntrada().getNombre(),
+                    reg.getGuardiaSalida() != null ? reg.getGuardiaSalida().getNombre() : null,
+                    reg.getObservaciones(),
+                    reg.getFechaEntrada(),
+                    reg.getFechaSalida()
+            );
+        }
+    }
+
+    @Transactional
+    public RegistroAccesoResponse validarQrYRegistrarEntrada(String correoGuardia, ValidarQrRequest request) {
+        Usuario guardia = buscarGuardiaActivo(correoGuardia);
+        String codigo = request.codigoQr().trim();
+
+        Invitacion invitacion = invitacionRepository.findByCodigoQr(codigo)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Código QR no encontrado"));
+
+        LocalDateTime ahora = LocalDateTime.now();
+
+        if (!"ACTIVA".equals(invitacion.getEstado())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "La invitación no está activa (estado actual: " + invitacion.getEstado() + ")"
+            );
+        }
+
+        if (ahora.isAfter(invitacion.getVigenciaFin())) {
+            invitacion.setEstado("VENCIDA");
+            invitacionRepository.save(invitacion);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La invitación QR está vencida");
+        }
+
+        if (ahora.isBefore(invitacion.getVigenciaInicio())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La invitación aún no inicia su vigencia (" + invitacion.getVigenciaInicio() + ")"
+            );
+        }
+
+        invitacion.setEstado("USADA");
+        Invitacion invitacionActualizada = invitacionRepository.save(invitacion);
+
+        RegistroAcceso registro = RegistroAcceso.builder()
+                .invitacion(invitacionActualizada)
+                .unidad(invitacionActualizada.getUnidad())
+                .visitante(invitacionActualizada.getVisitante())
+                .guardiaEntrada(guardia)
+                .nombreVisitante(invitacionActualizada.getNombreVisitante())
+                .empresaVisitante(invitacionActualizada.getEmpresaVisitante())
+                .tipoVisita(invitacionActualizada.getTipoVisita())
+                .metodoAcceso("QR")
+                .observaciones(normalizarOpcional(request.observaciones()))
+                .fechaEntrada(ahora)
+                .build();
+
+        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+    }
+
+    @Transactional
+    public RegistroAccesoResponse registrarEntradaManual(String correoGuardia, RegistrarEntradaManualRequest request) {
+        Usuario guardia = buscarGuardiaActivo(correoGuardia);
+        Unidad unidad = unidadService.buscarEntidadPorId(request.unidadId());
+
+        if (!Boolean.TRUE.equals(unidad.getActiva())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La unidad seleccionada está inactiva");
+        }
+
+        String tipo = (request.tipoVisita() == null || request.tipoVisita().isBlank())
+                ? "REPARTIDOR"
+                : request.tipoVisita().trim().toUpperCase();
+
+        if (!TIPOS_MANUALES_VALIDOS.contains(tipo)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Tipo de visita inválido. Valores permitidos: VISITA, REPARTIDOR, PROVEEDOR"
+            );
+        }
+
+        RegistroAcceso registro = RegistroAcceso.builder()
+                .unidad(unidad)
+                .guardiaEntrada(guardia)
+                .nombreVisitante(request.nombreVisitante().trim())
+                .empresaVisitante(normalizarOpcional(request.empresaVisitante()))
+                .tipoVisita(tipo)
+                .metodoAcceso("MANUAL")
+                .observaciones(normalizarOpcional(request.observaciones()))
+                .fechaEntrada(LocalDateTime.now())
+                .build();
+
+        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+    }
+
+    @Transactional
+    public RegistroAccesoResponse registrarSalida(Long registroId, String correoGuardia) {
+        Usuario guardia = buscarGuardiaActivo(correoGuardia);
+        RegistroAcceso registro = registroAccesoRepository.findById(registroId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro de acceso no encontrado"));
+
+        if (registro.getFechaSalida() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Este acceso ya tiene registrada su salida");
+        }
+
+        registro.setGuardiaSalida(guardia);
+        registro.setFechaSalida(LocalDateTime.now());
+        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+    }
+
+    @Transactional(readOnly = true)
+    public List<RegistroAccesoResponse> listarRecientes() {
+        return registroAccesoRepository.findTop50ByOrderByFechaEntradaDesc().stream()
+                .map(RegistroAccesoResponse::fromEntity)
+                .toList();
+    }
+
+    private Usuario buscarGuardiaActivo(String correo) {
+        Usuario usuario = usuarioRepository.findByCorreo(correo.trim().toLowerCase())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no encontrado"));
+        if (!Boolean.TRUE.equals(usuario.getActivo())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El usuario está inactivo");
+        }
+        return usuario;
+    }
+
+    private String normalizarOpcional(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        return valor.trim();
+    }
+}
