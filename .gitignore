@@ -1,0 +1,58 @@
+# ==========================================
+# Variables de entorno y secretos (NUNCA subir)
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# ==========================================
+# Backend: Java / Maven / Spring Boot
+# ==========================================
+backend/target/
+target/
+backend/.mvn/timing.properties
+backend/.mvn/wrapper/maven-wrapper.jar
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+
+# ==========================================
+# Frontend: Node / Vite / React
+# ==========================================
+frontend/node_modules/
+node_modules/
+frontend/dist/
+dist/
+frontend/build/
+build/
+frontend/.env.local
+frontend/.env.*.local
+*.tsbuildinfo
+
+# ==========================================
+# Archivos subidos o generados en local
+# ==========================================
+uploads/
+backend/uploads/
+*.log
+logs/
+
+# ==========================================
+# macOS, Linux, Windows e IDEs
+# ==========================================
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
