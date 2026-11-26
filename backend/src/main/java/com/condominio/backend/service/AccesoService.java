@@ -10,10 +10,16 @@ import com.condominio.backend.repository.UsuarioRepository;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -27,17 +33,20 @@ public class AccesoService {
     private final RegistroAccesoRepository registroAccesoRepository;
     private final UnidadService unidadService;
     private final UsuarioRepository usuarioRepository;
+    private final AlmacenamientoEvidenciaService almacenamientoEvidenciaService;
 
     public AccesoService(
             InvitacionRepository invitacionRepository,
             RegistroAccesoRepository registroAccesoRepository,
             UnidadService unidadService,
-            UsuarioRepository usuarioRepository
+            UsuarioRepository usuarioRepository,
+            AlmacenamientoEvidenciaService almacenamientoEvidenciaService
     ) {
         this.invitacionRepository = invitacionRepository;
         this.registroAccesoRepository = registroAccesoRepository;
         this.unidadService = unidadService;
         this.usuarioRepository = usuarioRepository;
+        this.almacenamientoEvidenciaService = almacenamientoEvidenciaService;
     }
 
     public record ValidarQrRequest(
@@ -56,6 +65,11 @@ public class AccesoService {
             String observaciones
     ) {}
 
+    public record EvidenciaArchivoDto(
+            byte[] contenido,
+            MediaType mediaType
+    ) {}
+
     public record RegistroAccesoResponse(
             Long id,
             Long invitacionId,
@@ -69,6 +83,7 @@ public class AccesoService {
             String guardiaEntrada,
             String guardiaSalida,
             String observaciones,
+            String evidenciaArchivo,
             LocalDateTime fechaEntrada,
             LocalDateTime fechaSalida
     ) {
@@ -86,6 +101,7 @@ public class AccesoService {
                     reg.getGuardiaEntrada().getNombre(),
                     reg.getGuardiaSalida() != null ? reg.getGuardiaSalida().getNombre() : null,
                     reg.getObservaciones(),
+                    reg.getEvidenciaArchivo(),
                     reg.getFechaEntrada(),
                     reg.getFechaSalida()
             );
@@ -176,10 +192,35 @@ public class AccesoService {
     }
 
     @Transactional
+    public RegistroAccesoResponse adjuntarEvidencia(Long registroId, String correoGuardia, MultipartFile archivo) {
+        buscarGuardiaActivo(correoGuardia);
+        RegistroAcceso registro = buscarRegistroPorId(registroId);
+        String nombreArchivo = almacenamientoEvidenciaService.guardarEvidencia(archivo);
+        registro.setEvidenciaArchivo(nombreArchivo);
+        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+    }
+
+    @Transactional(readOnly = true)
+    public EvidenciaArchivoDto obtenerEvidencia(Long registroId) {
+        RegistroAcceso registro = buscarRegistroPorId(registroId);
+        Path archivo = almacenamientoEvidenciaService.resolverArchivo(registro.getEvidenciaArchivo());
+        try {
+            byte[] bytes = Files.readAllBytes(archivo);
+            MediaType mediaType = MediaTypeFactory.getMediaType(archivo.getFileName().toString())
+                    .orElse(MediaType.APPLICATION_OCTET_STREAM);
+            return new EvidenciaArchivoDto(bytes, mediaType);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "No se pudo leer el archivo de evidencia"
+            );
+        }
+    }
+
+    @Transactional
     public RegistroAccesoResponse registrarSalida(Long registroId, String correoGuardia) {
         Usuario guardia = buscarGuardiaActivo(correoGuardia);
-        RegistroAcceso registro = registroAccesoRepository.findById(registroId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro de acceso no encontrado"));
+        RegistroAcceso registro = buscarRegistroPorId(registroId);
 
         if (registro.getFechaSalida() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Este acceso ya tiene registrada su salida");
@@ -195,6 +236,11 @@ public class AccesoService {
         return registroAccesoRepository.findTop50ByOrderByFechaEntradaDesc().stream()
                 .map(RegistroAccesoResponse::fromEntity)
                 .toList();
+    }
+
+    private RegistroAcceso buscarRegistroPorId(Long registroId) {
+        return registroAccesoRepository.findById(registroId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro de acceso no encontrado"));
     }
 
     private Usuario buscarGuardiaActivo(String correo) {

@@ -75,6 +75,9 @@ public class RegistroAcceso {
     @Column(name = "fecha_salida")
     private LocalDateTime fechaSalida;
 
+    @Column(name = "evidencia_archivo", length = 255)
+    private String evidenciaArchivo;
+
     @PrePersist
     protected void onCreate() {
         if (this.fechaEntrada == null) {

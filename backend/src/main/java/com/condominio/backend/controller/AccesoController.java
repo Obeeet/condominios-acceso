@@ -1,11 +1,13 @@
 package com.condominio.backend.controller;
 
 import com.condominio.backend.service.AccesoService;
+import com.condominio.backend.service.AccesoService.EvidenciaArchivoDto;
 import com.condominio.backend.service.AccesoService.RegistrarEntradaManualRequest;
 import com.condominio.backend.service.AccesoService.RegistroAccesoResponse;
 import com.condominio.backend.service.AccesoService.ValidarQrRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -15,7 +17,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -53,6 +57,25 @@ public class AccesoController {
     ) {
         RegistroAccesoResponse registro = accesoService.registrarEntradaManual(authentication.getName(), request);
         return ResponseEntity.status(HttpStatus.CREATED).body(registro);
+    }
+
+    @PostMapping(value = "/{id}/evidencia", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('GUARDIA')")
+    public ResponseEntity<RegistroAccesoResponse> subirEvidencia(
+            @PathVariable Long id,
+            Authentication authentication,
+            @RequestParam("archivo") MultipartFile archivo
+    ) {
+        return ResponseEntity.ok(accesoService.adjuntarEvidencia(id, authentication.getName(), archivo));
+    }
+
+    @GetMapping("/{id}/evidencia")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
+    public ResponseEntity<byte[]> verEvidencia(@PathVariable Long id) {
+        EvidenciaArchivoDto evidencia = accesoService.obtenerEvidencia(id);
+        return ResponseEntity.ok()
+                .contentType(evidencia.mediaType())
+                .body(evidencia.contenido());
     }
 
     @PatchMapping("/{id}/salida")

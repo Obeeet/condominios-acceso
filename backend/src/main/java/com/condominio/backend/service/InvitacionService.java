@@ -25,15 +25,18 @@ public class InvitacionService {
     private final InvitacionRepository invitacionRepository;
     private final VisitanteRepository visitanteRepository;
     private final ResidenteService residenteService;
+    private final NotificacionCorreoService notificacionCorreoService;
 
     public InvitacionService(
             InvitacionRepository invitacionRepository,
             VisitanteRepository visitanteRepository,
-            ResidenteService residenteService
+            ResidenteService residenteService,
+            NotificacionCorreoService notificacionCorreoService
     ) {
         this.invitacionRepository = invitacionRepository;
         this.visitanteRepository = visitanteRepository;
         this.residenteService = residenteService;
+        this.notificacionCorreoService = notificacionCorreoService;
     }
 
     public record CrearInvitacionRequest(
@@ -137,7 +140,9 @@ public class InvitacionService {
                 .motivo(normalizarOpcional(request.motivo()))
                 .build();
 
-        return InvitacionResponse.fromEntity(invitacionRepository.save(invitacion));
+        Invitacion guardada = invitacionRepository.save(invitacion);
+        notificacionCorreoService.enviarInvitacionConQr(guardada);
+        return InvitacionResponse.fromEntity(guardada);
     }
 
     @Transactional(readOnly = true)
@@ -148,11 +153,16 @@ public class InvitacionService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public Invitacion buscarEntidadPorId(Long id) {
+        return invitacionRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitación no encontrada"));
+    }
+
     @Transactional
     public InvitacionResponse cancelar(Long invitacionId, String correoResidente) {
         Residente residente = residenteService.buscarPorCorreoUsuario(correoResidente);
-        Invitacion invitacion = invitacionRepository.findById(invitacionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitación no encontrada"));
+        Invitacion invitacion = buscarEntidadPorId(invitacionId);
 
         if (!invitacion.getResidente().getId().equals(residente.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes cancelar invitaciones de otro residente");

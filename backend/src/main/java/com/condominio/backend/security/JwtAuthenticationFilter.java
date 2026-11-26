@@ -42,6 +42,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = authHeader.substring(7).trim();
+        boolean tokenValido = jwtService.isTokenValid(token);
+        String correoExtraido = tokenValido ? jwtService.extractCorreo(token) : "NO_VALIDO";
+        Usuario encontrado = tokenValido ? usuarioRepository.findByCorreo(correoExtraido).orElse(null) : null;
+        System.out.println("[JWT-DEBUG] valid=" + tokenValido
+                + " | correo=" + correoExtraido
+                + " | usuarioEncontrado=" + (encontrado != null)
+                + " | activo=" + (encontrado != null ? encontrado.getActivo() : "N/A")
+                + " | rol=" + (encontrado != null ? encontrado.getRol() : "N/A"));
         if (token.isEmpty() || !jwtService.isTokenValid(token)) {
             filterChain.doFilter(request, response);
             return;
