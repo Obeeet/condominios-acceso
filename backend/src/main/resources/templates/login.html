@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iniciar sesión | Control de Acceso Condominios</title>
+    <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body>
+<main class="login-wrapper">
+    <section class="login-card" aria-labelledby="login-title">
+        <div class="login-header">
+            <span class="badge">Condominios Acceso</span>
+            <h1 id="login-title">Iniciar sesión</h1>
+            <p>Ingresa tus credenciales para acceder al panel operativo.</p>
+        </div>
+
+        <form id="login-form" novalidate>
+            <div class="field">
+                <label for="identifier">Correo o usuario</label>
+                <input
+                        id="identifier"
+                        name="identifier"
+                        type="text"
+                        autocomplete="username"
+                        placeholder="admin@condominio.local"
+                        required
+                />
+            </div>
+
+            <div class="field">
+                <label for="password">Contraseña</label>
+                <input
+                        id="password"
+                        name="password"
+                        type="password"
+                        autocomplete="current-password"
+                        placeholder="••••••••"
+                        required
+                />
+            </div>
+
+            <div id="error-box" class="alert error" role="alert" hidden></div>
+
+            <button id="submit-btn" type="submit" class="btn-primary">
+                Entrar al panel
+            </button>
+        </form>
+    </section>
+</main>
+
+<script src="/js/login.js" defer></script>
+</body>
+</html>

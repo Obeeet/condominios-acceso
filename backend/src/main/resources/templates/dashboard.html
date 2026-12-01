@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel de Control | Control de Acceso Condominios</title>
+    <link rel="stylesheet" href="/css/dashboard.css" />
+</head>
+<body>
+<header class="topbar">
+    <div class="brand-group">
+        <strong>Condominios Acceso</strong>
+        <span id="user-info" class="badge">Cargando sesión...</span>
+    </div>
+    <button id="logout-btn" type="button" class="btn-outline">Cerrar sesión</button>
+</header>
+
+<main class="container">
+    <section class="kpis">
+        <article class="kpi-card">
+            <span class="kpi-label">Accesos recientes</span>
+            <strong id="kpi-accesos" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+            <span class="kpi-label">Invitaciones</span>
+            <strong id="kpi-invitaciones" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+            <span class="kpi-label">Residentes</span>
+            <strong id="kpi-residentes" class="kpi-value">—</strong>
+        </article>
+        <article class="kpi-card">
+            <span class="kpi-label">Unidades</span>
+            <strong id="kpi-unidades" class="kpi-value">—</strong>
+        </article>
+    </section>
+
+    <section class="panel-card">
+        <div class="panel-header">
+            <h2>Registros de acceso recientes</h2>
+            <button id="refresh-btn" type="button" class="btn-primary">Actualizar</button>
+        </div>
+        <div id="status-msg" class="status-msg">Consultando /api/accesos...</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Visitante / Empresa</th>
+                    <th>Unidad</th>
+                    <th>Estado</th>
+                    <th>Entrada / Salida</th>
+                </tr>
+                </thead>
+                <tbody id="records-body"></tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="/js/dashboard.js" defer></script>
+</body>
+</html>
