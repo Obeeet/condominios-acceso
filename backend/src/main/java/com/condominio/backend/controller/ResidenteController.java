@@ -1,11 +1,15 @@
 package com.condominio.backend.controller;
 
+import com.condominio.backend.service.QrService;
 import com.condominio.backend.service.ResidenteService;
 import com.condominio.backend.service.ResidenteService.CrearResidenteRequest;
 import com.condominio.backend.service.ResidenteService.ResidenteResponse;
+import com.condominio.backend.model.Residente;
+import com.condominio.backend.service.QrService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,9 +25,21 @@ import java.util.List;
 public class ResidenteController {
 
     private final ResidenteService residenteService;
+    private final QrService qrService;
 
-    public ResidenteController(ResidenteService residenteService) {
+    public ResidenteController(ResidenteService residenteService, QrService qrService) {
         this.residenteService = residenteService;
+        this.qrService = qrService;
+    }
+
+    @GetMapping(value = "/mi-qr", produces = MediaType.IMAGE_PNG_VALUE)
+    @PreAuthorize("hasRole('RESIDENTE')")
+    public ResponseEntity<byte[]> obtenerMiQr(Authentication authentication) {
+        Residente residente = residenteService.buscarPorCorreoUsuario(authentication.getName());
+        byte[] imagenPng = qrService.generarPngBytes(residente.getCodigoQr(), 300, 300);
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .body(imagenPng);
     }
 
     @GetMapping

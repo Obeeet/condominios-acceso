@@ -5,6 +5,7 @@ import com.condominio.backend.service.AccesoService.EvidenciaArchivoDto;
 import com.condominio.backend.service.AccesoService.RegistrarEntradaManualRequest;
 import com.condominio.backend.service.AccesoService.RegistroAccesoResponse;
 import com.condominio.backend.service.AccesoService.ValidarQrRequest;
+import com.condominio.backend.service.ReporteAccesoPdfService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,9 +29,27 @@ import java.util.List;
 public class AccesoController {
 
     private final AccesoService accesoService;
+    private final ReporteAccesoPdfService reporteAccesoPdfService;
 
-    public AccesoController(AccesoService accesoService) {
-        this.accesoService = accesoService;
+    public AccesoController(AccesoService accesoService, ReporteAccesoPdfService reporteAccesoPdfService) {
+        this.accesoService = accesoService; this.reporteAccesoPdfService = reporteAccesoPdfService;
+    }
+
+    @GetMapping("/reporte.pdf")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
+    public ResponseEntity<byte[]> descargarReportePdf(
+            @RequestParam(name = "periodo", defaultValue = "diario") String periodo
+    ) {
+        byte[] pdfBytes = reporteAccesoPdfService.generarPdf(periodo);
+        String filename = "reporte-accesos-" + periodo.toLowerCase(java.util.Locale.ROOT) + ".pdf";
+
+        return ResponseEntity.ok()
+                .header(org.springframework.http.HttpHeaders.CONTENT_TYPE, org.springframework.http.MediaType.APPLICATION_PDF_VALUE)
+                .header(
+                        org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + filename + "\""
+                )
+                .body(pdfBytes);
     }
 
     @GetMapping

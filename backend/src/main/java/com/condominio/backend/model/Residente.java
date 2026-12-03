@@ -10,6 +10,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.PrePersist;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -39,4 +40,14 @@ public class Residente {
 
     @Column(length = 30)
     private String telefono;
+
+    @Column(name = "codigo_qr", unique = true, nullable = false, length = 80)
+    private String codigoQr;
+
+    @PrePersist
+    protected void onCreateResidente() {
+        if (this.codigoQr == null || this.codigoQr.isBlank()) {
+            this.codigoQr = "RES-" + java.util.UUID.randomUUID();
+        }
+    }
 }
