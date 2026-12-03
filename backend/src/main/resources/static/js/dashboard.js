@@ -99,3 +99,27 @@ async function loadDashboard() {
 
 document.getElementById("refresh-btn").addEventListener("click", loadDashboard);
 loadDashboard();
+
+document.getElementById("btnDescargarReportePdf")?.addEventListener("click", async () => {
+  const periodo = document.getElementById("periodoReportePdf")?.value || "diario";
+  const jwt = localStorage.getItem("condominio_jwt");
+
+  const res = await fetch(`/api/accesos/reporte.pdf?periodo=${encodeURIComponent(periodo)}`, {
+    headers: { Authorization: `Bearer ${jwt}` },
+  });
+
+  if (!res.ok) {
+    alert(`No se pudo generar el PDF (HTTP ${res.status})`);
+    return;
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `reporte-accesos-${periodo}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
