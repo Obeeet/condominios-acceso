@@ -54,13 +54,13 @@ form.addEventListener("submit", async (event) => {
         usuarioId: data.usuarioId,
         nombre: data.nombre,
         correo: data.correo,
-        rol: data.rol,
+        rol: String(data.rol || "").toUpperCase(),
       })
     );
 
     window.location.href = "/dashboard";
   } catch (err) {
-    showError("No fue posible conectar con el servidor en el puerto 8088.");
+    showError("No fue posible conectar con el servidor.");
   } finally {
     submitBtn.disabled = false;
     submitBtn.textContent = "Entrar al panel";

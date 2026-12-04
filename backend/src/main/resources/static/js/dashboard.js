@@ -13,10 +13,15 @@ function logout() {
 document.getElementById("logout-btn").addEventListener("click", logout);
 
 const savedUser = JSON.parse(localStorage.getItem("condominio_user") || "null");
+const rol = (savedUser?.rol || "").toUpperCase();
+const esResidente = rol === "RESIDENTE";
+
 if (savedUser?.nombre) {
   document.getElementById("user-info").textContent =
     `${savedUser.nombre} (${savedUser.rol || "USUARIO"})`;
 }
+
+/* ---------- API ---------- */
 
 async function apiGet(path) {
   const response = await fetch(path, {
@@ -26,9 +31,14 @@ async function apiGet(path) {
     },
   });
 
-  if (response.status === 401 || response.status === 403) {
+  // Solo 401 = sesión inválida. 403 = falta de permisos, NO cerrar sesión.
+  if (response.status === 401) {
     logout();
     return null;
+  }
+
+  if (response.status === 403) {
+    throw new Error(`Sin permisos para ${path} (403)`);
   }
 
   if (!response.ok) {
@@ -37,6 +47,95 @@ async function apiGet(path) {
 
   return response.json();
 }
+
+/* ---------- Vista de RESIDENTE ---------- */
+
+let qrObjectUrl = null;
+
+function hideEl(id, closestSelector) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const target = closestSelector ? el.closest(closestSelector) || el : el;
+  target.style.display = "none";
+}
+
+function hideAdminWidgets() {
+  ["kpi-accesos", "kpi-invitaciones", "kpi-residentes", "kpi-unidades"].forEach(
+    (id) => hideEl(id, ".card, .kpi, .kpi-card, .panel")
+  );
+  hideEl("records-body", "table");
+  hideEl("btnDescargarReportePdf");
+  hideEl("periodoReportePdf");
+  hideEl("refresh-btn");
+}
+
+function buildResidentPanel() {
+  if (document.getElementById("resident-panel")) return;
+
+  const panel = document.createElement("section");
+  panel.id = "resident-panel";
+  panel.style.cssText =
+    "max-width:420px;margin:24px auto;padding:24px;text-align:center;" +
+    "border-radius:16px;background:rgba(255,255,255,0.05);";
+
+  panel.innerHTML = `
+    <h2 style="margin-top:0">Mi código QR</h2>
+    <p id="qr-msg">Cargando tu código QR...</p>
+    <img id="qr-img" alt="Mi código QR de acceso"
+         style="display:none;width:100%;max-width:280px;margin:0 auto;
+                background:#fff;padding:12px;border-radius:12px;" />
+    <div style="margin-top:16px">
+      <button id="qr-reload-btn" type="button">Actualizar QR</button>
+    </div>
+  `;
+
+  (document.querySelector("main") || document.body).appendChild(panel);
+  document.getElementById("qr-reload-btn").addEventListener("click", loadMyQr);
+}
+
+async function loadMyQr() {
+  const msg = document.getElementById("qr-msg");
+  const img = document.getElementById("qr-img");
+  msg.textContent = "Cargando tu código QR...";
+  msg.style.display = "";
+
+  try {
+    const res = await fetch("/api/residentes/mi-qr", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (res.status === 401) {
+      logout();
+      return;
+    }
+    if (!res.ok) {
+      throw new Error(`No se pudo cargar el QR (HTTP ${res.status})`);
+    }
+
+    const blob = await res.blob();
+    if (qrObjectUrl) URL.revokeObjectURL(qrObjectUrl);
+    qrObjectUrl = URL.createObjectURL(blob);
+
+    img.src = qrObjectUrl;
+    img.style.display = "block";
+    msg.style.display = "none";
+  } catch (err) {
+    img.style.display = "none";
+    msg.textContent = err.message;
+  }
+}
+
+function initResidentView() {
+  hideAdminWidgets();
+  buildResidentPanel();
+  const statusMsg = document.getElementById("status-msg");
+  if (statusMsg) {
+    statusMsg.textContent = `Bienvenido, ${savedUser?.nombre || "residente"}.`;
+  }
+  loadMyQr();
+}
+
+/* ---------- Vista de ADMIN / PORTERÍA ---------- */
 
 async function loadDashboard() {
   const statusMsg = document.getElementById("status-msg");
@@ -97,29 +196,86 @@ async function loadDashboard() {
   }
 }
 
-document.getElementById("refresh-btn").addEventListener("click", loadDashboard);
-loadDashboard();
+/* ---------- Arranque ---------- */
 
-document.getElementById("btnDescargarReportePdf")?.addEventListener("click", async () => {
-  const periodo = document.getElementById("periodoReportePdf")?.value || "diario";
-  const jwt = localStorage.getItem("condominio_jwt");
+if (esResidente) {
+  initResidentView();
+} else {
+  document.getElementById("refresh-btn")?.addEventListener("click", loadDashboard);
+  loadDashboard();
 
-  const res = await fetch(`/api/accesos/reporte.pdf?periodo=${encodeURIComponent(periodo)}`, {
-    headers: { Authorization: `Bearer ${jwt}` },
+  document.getElementById("btnDescargarReportePdf")?.addEventListener("click", async () => {
+    const periodo = document.getElementById("periodoReportePdf")?.value || "diario";
+
+    const res = await fetch(`/api/accesos/reporte.pdf?periodo=${encodeURIComponent(periodo)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!res.ok) {
+      alert(`No se pudo generar el PDF (HTTP ${res.status})`);
+      return;
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `reporte-accesos-${periodo}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   });
+}
 
-  if (!res.ok) {
-    alert(`No se pudo generar el PDF (HTTP ${res.status})`);
-    return;
+const avatarImg = document.getElementById("user-avatar");
+const changeAvatarBtn = document.getElementById("change-avatar-btn");
+const avatarInput = document.getElementById("avatar-input");
+
+async function loadAvatar() {
+  if (!avatarImg) return;
+  try {
+    const res = await fetch("/api/usuarios/mi-foto", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      avatarImg.style.display = "none";
+      return;
+    }
+    const url = URL.createObjectURL(await res.blob());
+    avatarImg.src = url;
+    avatarImg.style.display = "inline-block";
+  } catch (_) {
+    avatarImg.style.display = "none";
   }
+}
 
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `reporte-accesos-${periodo}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-});
+if (changeAvatarBtn && avatarInput) {
+  changeAvatarBtn.addEventListener("click", () => avatarInput.click());
+
+  avatarInput.addEventListener("change", async () => {
+    const file = avatarInput.files?.[0];
+    if (!file) return;
+
+    const formData = new FormData();
+    formData.append("archivo", file);
+
+    try {
+      const res = await fetch("/api/usuarios/mi-foto", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.message || "No se pudo subir la foto de perfil.");
+        return;
+      }
+      await loadAvatar();
+    } finally {
+      avatarInput.value = "";
+    }
+  });
+}
+
+loadAvatar();

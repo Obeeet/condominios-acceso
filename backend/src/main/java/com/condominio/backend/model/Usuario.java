@@ -47,6 +47,9 @@ public class Usuario {
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
 
+    @Column(name = "foto_perfil_archivo", length = 255)
+    private String fotoPerfilArchivo;
+
     @PrePersist
     protected void onCreate() {
         if (this.creadoEn == null) {
