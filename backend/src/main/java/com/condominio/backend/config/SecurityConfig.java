@@ -97,6 +97,8 @@ public class SecurityConfig {
                                 "/",
                                 "/login",
                                 "/dashboard",
+                                "/visita",
+                                "/api/publico/**",
                                 "/css/**",
                                 "/js/**",
                                 "/images/**",

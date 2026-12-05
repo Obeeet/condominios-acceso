@@ -16,6 +16,11 @@ public class VistaController {
         return "login";
     }
 
+    @GetMapping("/visita")
+    public String visita() {
+        return "visita";
+    }
+
     @GetMapping("/dashboard")
     public String dashboard() {
         return "dashboard";

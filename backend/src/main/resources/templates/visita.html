@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Registro de visita | Condominios Acceso</title>
+    <link rel="stylesheet" href="/css/auth.css" />
+    <link rel="stylesheet" href="/css/visita.css" />
+</head>
+<body>
+<main class="login-wrapper">
+    <section class="login-card" aria-labelledby="visita-title">
+        <div class="login-header">
+            <span class="badge">Condominios Acceso</span>
+            <h1 id="visita-title">Registro de visita</h1>
+            <p id="visita-subtitulo">Verificando código...</p>
+        </div>
+
+        <div id="error-box" class="alert error" role="alert" hidden></div>
+
+        <form id="visita-form" novalidate hidden>
+            <div class="field">
+                <label for="nombre">Tu nombre *</label>
+                <input id="nombre" type="text" maxlength="120" autocomplete="name" required />
+            </div>
+            <div class="field">
+                <label for="tipo">Tipo de visita</label>
+                <select id="tipo">
+                    <option value="VISITA">Visita</option>
+                    <option value="REPARTIDOR">Repartidor</option>
+                    <option value="PROVEEDOR">Proveedor</option>
+                </select>
+            </div>
+            <div class="field">
+                <label for="telefono">Teléfono</label>
+                <input id="telefono" type="tel" maxlength="30" autocomplete="tel" />
+            </div>
+            <div class="field">
+                <label for="correo">Correo (opcional)</label>
+                <input id="correo" type="email" maxlength="150" autocomplete="email" />
+            </div>
+            <div class="field">
+                <label for="empresa">Empresa (opcional)</label>
+                <input id="empresa" type="text" maxlength="100" />
+            </div>
+            <div class="field">
+                <label for="identificacion">Identificación (opcional)</label>
+                <input id="identificacion" type="text" maxlength="60" />
+            </div>
+            <div class="field">
+                <label for="motivo">Motivo (opcional)</label>
+                <textarea id="motivo" rows="2" maxlength="255"></textarea>
+            </div>
+            <button id="submit-btn" type="submit" class="btn-primary">Anunciar mi visita</button>
+        </form>
+
+        <div id="estado-view" hidden>
+            <h2 id="estado-titulo"></h2>
+            <p id="estado-detalle"></p>
+            <img id="visita-qr" class="visita-qr" alt="Tu código QR de acceso" hidden />
+        </div>
+    </section>
+</main>
+
+<script src="/js/visita.js" defer></script>
+</body>
+</html>

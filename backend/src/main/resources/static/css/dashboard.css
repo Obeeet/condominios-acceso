@@ -131,3 +131,175 @@ th {
   color: var(--muted);
   font-weight: 600;
 }
+
+/* ---------- Utilidades ---------- */
+[hidden] {
+  display: none !important;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0 0 0.9rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-sm {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+}
+
+.btn-danger {
+  background: transparent;
+  color: #fca5a5;
+  border: 1px solid #ef4444;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.row-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.pill.pendiente { background: rgba(250, 204, 21, 0.2); color: #fde047; }
+.pill.activa,
+.pill.dentro { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+.pill.rechazada,
+.pill.vencida,
+.pill.cancelada { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+/* ---------- Residente ---------- */
+.resident-grid {
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  align-items: start;
+}
+
+.qr-card {
+  text-align: center;
+}
+
+.qr-card .panel-header {
+  text-align: left;
+}
+
+.qr-img {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin: 0.5rem auto 0;
+  padding: 12px;
+  background: #fff;
+  border-radius: 12px;
+}
+
+/* ---------- Escáner ---------- */
+.qr-reader {
+  max-width: 420px;
+  margin: 0 auto 1rem;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.scan-form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.scan-form input {
+  flex: 1;
+  min-width: 220px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.scan-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.scan-result.ok {
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid #22c55e;
+}
+
+.scan-result.error {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid #ef4444;
+}
+
+.reporte-pdf-controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+
+/* ---------- Historial ---------- */
+.resident-grid .full {
+  grid-column: 1 / -1;
+}
+
+.qr-expira {
+  margin: 0.75rem 0 0;
+}
+
+.hist-form {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 0.9rem;
+}
+
+.hist-form select,
+.hist-form input[type="date"] {
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+}
+
+.hist-form select {
+  flex: 1;
+  min-width: 220px;
+}
+
+.hist-date {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}

@@ -1,12 +1,14 @@
 package com.condominio.backend.controller;
 
 import com.condominio.backend.service.AccesoService;
+import com.condominio.backend.service.AccesoService.EscaneoResponse;
 import com.condominio.backend.service.AccesoService.EvidenciaArchivoDto;
 import com.condominio.backend.service.AccesoService.RegistrarEntradaManualRequest;
 import com.condominio.backend.service.AccesoService.RegistroAccesoResponse;
 import com.condominio.backend.service.AccesoService.ValidarQrRequest;
 import com.condominio.backend.service.ReporteAccesoPdfService;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -58,8 +61,37 @@ public class AccesoController {
         return ResponseEntity.ok(accesoService.listarRecientes());
     }
 
+    @GetMapping("/historial/residente/{residenteId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
+    public ResponseEntity<List<RegistroAccesoResponse>> historialDeResidente(
+            @PathVariable Long residenteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta
+    ) {
+        return ResponseEntity.ok(accesoService.historialDeResidente(residenteId, desde, hasta));
+    }
+
+    @GetMapping("/mi-historial")
+    @PreAuthorize("hasRole('RESIDENTE')")
+    public ResponseEntity<List<RegistroAccesoResponse>> miHistorial(
+            Authentication authentication,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta
+    ) {
+        return ResponseEntity.ok(accesoService.miHistorial(authentication.getName(), desde, hasta));
+    }
+
+    @PostMapping("/escanear")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
+    public ResponseEntity<EscaneoResponse> escanear(
+            Authentication authentication,
+            @Valid @RequestBody ValidarQrRequest request
+    ) {
+        return ResponseEntity.ok(accesoService.escanearQr(authentication.getName(), request));
+    }
+
     @PostMapping("/validar-qr")
-    @PreAuthorize("hasRole('GUARDIA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
     public ResponseEntity<RegistroAccesoResponse> validarQr(
             Authentication authentication,
             @Valid @RequestBody ValidarQrRequest request
@@ -98,7 +130,7 @@ public class AccesoController {
     }
 
     @PatchMapping("/{id}/salida")
-    @PreAuthorize("hasRole('GUARDIA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
     public ResponseEntity<RegistroAccesoResponse> registrarSalida(
             @PathVariable Long id,
             Authentication authentication

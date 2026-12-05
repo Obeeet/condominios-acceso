@@ -43,6 +43,10 @@ public class RegistroAcceso {
     @JoinColumn(name = "visitante_id")
     private Visitante visitante;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "residente_id")
+    private Residente residente;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "guardia_entrada_id", nullable = false)
     private Usuario guardiaEntrada;

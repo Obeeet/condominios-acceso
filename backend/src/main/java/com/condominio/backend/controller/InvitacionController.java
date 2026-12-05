@@ -33,6 +33,12 @@ public class InvitacionController {
         this.qrService = qrService;
     }
 
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
+    public ResponseEntity<List<InvitacionResponse>> listarTodas() {
+        return ResponseEntity.ok(invitacionService.listarTodas());
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('RESIDENTE')")
     public ResponseEntity<InvitacionResponse> crear(
@@ -57,6 +63,24 @@ public class InvitacionController {
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .body(imagenPng);
+    }
+
+    @PatchMapping("/{id}/aprobar")
+    @PreAuthorize("hasRole('RESIDENTE')")
+    public ResponseEntity<InvitacionResponse> aprobar(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(invitacionService.decidirSolicitud(id, authentication.getName(), true));
+    }
+
+    @PatchMapping("/{id}/rechazar")
+    @PreAuthorize("hasRole('RESIDENTE')")
+    public ResponseEntity<InvitacionResponse> rechazar(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(invitacionService.decidirSolicitud(id, authentication.getName(), false));
     }
 
     @PatchMapping("/{id}/cancelar")

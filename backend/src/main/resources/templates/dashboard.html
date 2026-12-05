@@ -20,7 +20,92 @@
 </header>
 
 <main class="container">
-    <section class="kpis">
+
+    <!-- ================= RESIDENTE ================= -->
+    <div id="resident-view" class="resident-grid" hidden>
+        <section class="panel-card qr-card">
+            <div class="panel-header">
+                <h2>Mi código QR</h2>
+                <div class="actions">
+                    <button id="qr-reload-btn" type="button" class="btn-outline btn-sm">Actualizar</button>
+                    <button id="qr-renew-btn" type="button" class="btn-outline btn-sm">Renovar QR</button>
+                </div>
+            </div>
+            <p class="hint">
+                Muéstralo en caseta para registrar tu entrada y salida. Tus visitantes pueden
+                escanearlo con la cámara de su celular para anunciarse contigo.
+            </p>
+            <p id="qr-msg" class="status-msg">Cargando tu código QR...</p>
+            <img id="qr-img" class="qr-img" alt="Mi código QR de acceso" hidden />
+            <p id="qr-expira" class="hint qr-expira"></p>
+        </section>
+
+        <section class="panel-card">
+            <div class="panel-header">
+                <h2>Mis visitas</h2>
+                <button id="inv-reload-btn" type="button" class="btn-outline btn-sm">Actualizar</button>
+            </div>
+            <div id="inv-msg" class="status-msg">Cargando...</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Visitante</th>
+                        <th>Tipo</th>
+                        <th>Estado</th>
+                        <th>Vigencia</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody id="inv-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel-card full">
+            <div class="panel-header">
+                <h2>Mi historial (últimos 30 días)</h2>
+            </div>
+            <div id="mihist-msg" class="status-msg">Cargando...</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Persona</th>
+                        <th>Tipo</th>
+                        <th>Entrada</th>
+                        <th>Salida</th>
+                        <th>Duración</th>
+                    </tr>
+                    </thead>
+                    <tbody id="mihist-body"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- ================= ADMIN / GUARDIA ================= -->
+    <section id="scanner-card" class="panel-card" hidden>
+        <div class="panel-header">
+            <h2>Escanear QR</h2>
+            <div class="actions">
+                <button id="scan-start-btn" type="button" class="btn-primary">Iniciar cámara</button>
+                <button id="scan-stop-btn" type="button" class="btn-outline" hidden>Detener</button>
+            </div>
+        </div>
+        <p class="hint">
+            Acepta el QR del residente (registra entrada, o salida si ya está dentro) y el QR de
+            un visitante aprobado. También puedes usar un lector USB o pegar el código.
+        </p>
+        <div id="qr-reader" class="qr-reader" hidden></div>
+        <form id="scan-form" class="scan-form" autocomplete="off">
+            <input id="scan-input" type="text" placeholder="Código o enlace del QR" />
+            <button type="submit" class="btn-primary">Registrar</button>
+        </form>
+        <div id="scan-result" class="scan-result" role="status" hidden></div>
+    </section>
+
+    <section id="staff-kpis" class="kpis" hidden>
         <article class="kpi-card">
             <span class="kpi-label">Accesos recientes</span>
             <strong id="kpi-accesos" class="kpi-value">—</strong>
@@ -39,7 +124,7 @@
         </article>
     </section>
 
-    <section class="panel-card">
+    <section id="staff-records" class="panel-card" hidden>
         <div class="panel-header">
             <h2>Registros de acceso recientes</h2>
             <button id="refresh-btn" type="button" class="btn-primary">Actualizar</button>
@@ -50,10 +135,11 @@
                 <thead>
                 <tr>
                     <th>ID</th>
-                    <th>Visitante / Empresa</th>
+                    <th>Persona / Empresa</th>
+                    <th>Tipo</th>
                     <th>Unidad</th>
-                    <th>Estado</th>
-                    <th>Entrada / Salida</th>
+                    <th>Entrada</th>
+                    <th>Salida</th>
                 </tr>
                 </thead>
                 <tbody id="records-body"></tbody>
@@ -61,7 +147,36 @@
         </div>
     </section>
 
-    <div class="reporte-pdf-controls">
+    <section id="staff-history" class="panel-card" hidden>
+        <div class="panel-header">
+            <h2>Historial por residente</h2>
+        </div>
+        <form id="hist-form" class="hist-form">
+            <select id="hist-residente" aria-label="Residente" required>
+                <option value="">Selecciona un residente</option>
+            </select>
+            <label class="hist-date">Desde <input id="hist-desde" type="date" /></label>
+            <label class="hist-date">Hasta <input id="hist-hasta" type="date" /></label>
+            <button type="submit" class="btn-primary">Consultar</button>
+        </form>
+        <div id="hist-msg" class="status-msg">Elige un residente para ver sus entradas, salidas y las de sus visitantes.</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Persona</th>
+                    <th>Tipo</th>
+                    <th>Entrada</th>
+                    <th>Salida</th>
+                    <th>Duración</th>
+                </tr>
+                </thead>
+                <tbody id="hist-body"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <div id="staff-report" class="reporte-pdf-controls" hidden>
         <select id="periodoReportePdf">
             <option value="diario">Reporte diario</option>
             <option value="semanal">Reporte semanal</option>
@@ -72,6 +187,8 @@
 
 </main>
 
+<!-- Lector de QR por cámara (funciona en Firefox, Chrome y Safari) -->
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script src="/js/dashboard.js" defer></script>
 </body>
 </html>

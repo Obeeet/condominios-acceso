@@ -12,6 +12,8 @@ public interface ResidenteRepository extends JpaRepository<Residente, Long> {
 
     Optional<Residente> findByUsuarioCorreo(String correo);
 
+    Optional<Residente> findByCodigoQr(String codigoQr);
+
     boolean existsByUsuarioId(Long usuarioId);
 
     List<Residente> findByUnidadId(Long unidadId);

@@ -7,6 +7,7 @@ import com.condominio.backend.service.ResidenteService.ResidenteResponse;
 import com.condominio.backend.model.Residente;
 import com.condominio.backend.service.QrService;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/residentes")
@@ -26,20 +28,37 @@ public class ResidenteController {
 
     private final ResidenteService residenteService;
     private final QrService qrService;
+    private final String publicBaseUrl;
 
-    public ResidenteController(ResidenteService residenteService, QrService qrService) {
+    public ResidenteController(
+            ResidenteService residenteService,
+            QrService qrService,
+            @Value("${app.public-base-url:http://localhost:8088}") String publicBaseUrl
+    ) {
         this.residenteService = residenteService;
         this.qrService = qrService;
+        this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
     }
 
     @GetMapping(value = "/mi-qr", produces = MediaType.IMAGE_PNG_VALUE)
     @PreAuthorize("hasRole('RESIDENTE')")
     public ResponseEntity<byte[]> obtenerMiQr(Authentication authentication) {
-        Residente residente = residenteService.buscarPorCorreoUsuario(authentication.getName());
-        byte[] imagenPng = qrService.generarPngBytes(residente.getCodigoQr(), 300, 300);
+        Residente residente = residenteService.obtenerConQrVigente(authentication.getName());
+        // El QR codifica una URL: la cámara del visitante abre /visita?r=..., y el escáner del
+        // guardia/admin extrae el parámetro r (ver AccesoService.extraerCodigo).
+        String contenido = publicBaseUrl + "/visita?r=" + residente.getCodigoQr();
+        byte[] imagenPng = qrService.generarPngBytes(contenido, 360, 360);
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
+                .header("X-QR-Expira-En", residente.getCodigoQrExpiraEn().toString())
                 .body(imagenPng);
+    }
+
+    @PostMapping("/mi-qr/renovar")
+    @PreAuthorize("hasRole('RESIDENTE')")
+    public ResponseEntity<Map<String, String>> renovarMiQr(Authentication authentication) {
+        Residente residente = residenteService.renovarQr(authentication.getName());
+        return ResponseEntity.ok(Map.of("expiraEn", residente.getCodigoQrExpiraEn().toString()));
     }
 
     @GetMapping

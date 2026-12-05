@@ -2,6 +2,7 @@ package com.condominio.backend.service;
 
 import com.condominio.backend.model.Invitacion;
 import com.condominio.backend.model.RegistroAcceso;
+import com.condominio.backend.model.Residente;
 import com.condominio.backend.model.Unidad;
 import com.condominio.backend.model.Usuario;
 import com.condominio.backend.repository.InvitacionRepository;
@@ -18,35 +19,47 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class AccesoService {
 
     private static final Set<String> TIPOS_MANUALES_VALIDOS = Set.of("VISITA", "REPARTIDOR", "PROVEEDOR");
+    private static final Pattern PARAM_RESIDENTE = Pattern.compile("[?&]r=([^&#\\s]+)");
+    private static final long SEGUNDOS_ANTIDUPLICADO = 10;
 
     private final InvitacionRepository invitacionRepository;
     private final RegistroAccesoRepository registroAccesoRepository;
     private final UnidadService unidadService;
     private final UsuarioRepository usuarioRepository;
     private final AlmacenamientoEvidenciaService almacenamientoEvidenciaService;
+    private final ResidenteService residenteService;
 
     public AccesoService(
             InvitacionRepository invitacionRepository,
             RegistroAccesoRepository registroAccesoRepository,
             UnidadService unidadService,
             UsuarioRepository usuarioRepository,
-            AlmacenamientoEvidenciaService almacenamientoEvidenciaService
+            AlmacenamientoEvidenciaService almacenamientoEvidenciaService,
+            ResidenteService residenteService
     ) {
         this.invitacionRepository = invitacionRepository;
         this.registroAccesoRepository = registroAccesoRepository;
         this.unidadService = unidadService;
         this.usuarioRepository = usuarioRepository;
         this.almacenamientoEvidenciaService = almacenamientoEvidenciaService;
+        this.residenteService = residenteService;
     }
 
     public record ValidarQrRequest(
@@ -63,6 +76,13 @@ public class AccesoService {
             String empresaVisitante,
             String tipoVisita,
             String observaciones
+    ) {}
+
+    /** accion: ENTRADA | SALIDA. tipoQr: RESIDENTE | INVITACION. */
+    public record EscaneoResponse(
+            String accion,
+            String tipoQr,
+            RegistroAccesoResponse registro
     ) {}
 
     public record EvidenciaArchivoDto(
@@ -157,6 +177,83 @@ public class AccesoService {
         return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
     }
 
+    /**
+     * Punto único de escaneo para ADMIN y GUARDIA.
+     * - QR de residente (RES-...): registra ENTRADA, o SALIDA si ya tiene una entrada abierta.
+     * - QR de invitación (CONDO-...): valida la invitación y registra la ENTRADA del visitante.
+     * Acepta el código crudo o la URL completa del QR del residente (.../visita?r=RES-...).
+     */
+    @Transactional
+    public EscaneoResponse escanearQr(String correoOperador, ValidarQrRequest request) {
+        String codigo = extraerCodigo(request.codigoQr());
+
+        if (codigo.startsWith("RES-")) {
+            return escanearResidente(correoOperador, codigo, request.observaciones());
+        }
+
+        RegistroAccesoResponse registro = validarQrYRegistrarEntrada(
+                correoOperador,
+                new ValidarQrRequest(codigo, request.observaciones())
+        );
+        return new EscaneoResponse("ENTRADA", "INVITACION", registro);
+    }
+
+    private EscaneoResponse escanearResidente(String correoOperador, String codigo, String observaciones) {
+        Usuario operador = buscarGuardiaActivo(correoOperador);
+        Residente residente = residenteService.buscarPorCodigoQr(codigo);
+
+        if (!Boolean.TRUE.equals(residente.getUsuario().getActivo())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El residente está inactivo");
+        }
+
+        LocalDateTime ahora = LocalDateTime.now();
+        Optional<RegistroAcceso> abierto = registroAccesoRepository
+                .findFirstByResidenteIdAndFechaSalidaIsNullOrderByFechaEntradaDesc(residente.getId());
+
+        if (abierto.isPresent()) {
+            RegistroAcceso registro = abierto.get();
+            if (registro.getFechaEntrada().isAfter(ahora.minusSeconds(SEGUNDOS_ANTIDUPLICADO))) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Escaneo duplicado: este residente acaba de registrarse"
+                );
+            }
+            registro.setGuardiaSalida(operador);
+            registro.setFechaSalida(ahora);
+            return new EscaneoResponse(
+                    "SALIDA",
+                    "RESIDENTE",
+                    RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro))
+            );
+        }
+
+        RegistroAcceso nuevo = RegistroAcceso.builder()
+                .residente(residente)
+                .unidad(residente.getUnidad())
+                .guardiaEntrada(operador)
+                .nombreVisitante(residente.getUsuario().getNombre())
+                .tipoVisita("RESIDENTE")
+                .metodoAcceso("QR")
+                .observaciones(normalizarOpcional(observaciones))
+                .fechaEntrada(ahora)
+                .build();
+
+        return new EscaneoResponse(
+                "ENTRADA",
+                "RESIDENTE",
+                RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(nuevo))
+        );
+    }
+
+    private String extraerCodigo(String contenido) {
+        String texto = contenido.trim();
+        Matcher matcher = PARAM_RESIDENTE.matcher(texto);
+        if (matcher.find()) {
+            return URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
+        }
+        return texto;
+    }
+
     @Transactional
     public RegistroAccesoResponse registrarEntradaManual(String correoGuardia, RegistrarEntradaManualRequest request) {
         Usuario guardia = buscarGuardiaActivo(correoGuardia);
@@ -229,6 +326,36 @@ public class AccesoService {
         registro.setGuardiaSalida(guardia);
         registro.setFechaSalida(LocalDateTime.now());
         return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+    }
+
+    @Transactional(readOnly = true)
+    public List<RegistroAccesoResponse> historialDeResidente(Long residenteId, LocalDate desde, LocalDate hasta) {
+        residenteService.buscarPorId(residenteId);
+        return consultarHistorial(residenteId, desde, hasta);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RegistroAccesoResponse> miHistorial(String correoResidente, LocalDate desde, LocalDate hasta) {
+        Residente residente = residenteService.buscarPorCorreoUsuario(correoResidente);
+        return consultarHistorial(residente.getId(), desde, hasta);
+    }
+
+    private List<RegistroAccesoResponse> consultarHistorial(Long residenteId, LocalDate desde, LocalDate hasta) {
+        LocalDate fin = hasta != null ? hasta : LocalDate.now();
+        LocalDate inicio = desde != null ? desde : fin.minusDays(30);
+
+        if (inicio.isAfter(fin)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha inicial no puede ser posterior a la final");
+        }
+        if (ChronoUnit.DAYS.between(inicio, fin) > 366) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El rango máximo de consulta es de un año");
+        }
+
+        return registroAccesoRepository
+                .findHistorialResidente(residenteId, inicio.atStartOfDay(), fin.plusDays(1).atStartOfDay())
+                .stream()
+                .map(RegistroAccesoResponse::fromEntity)
+                .toList();
     }
 
     @Transactional(readOnly = true)

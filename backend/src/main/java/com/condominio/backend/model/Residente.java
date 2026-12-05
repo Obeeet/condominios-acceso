@@ -11,6 +11,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.PrePersist;
+import java.time.LocalDateTime;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -44,8 +45,14 @@ public class Residente {
     @Column(name = "codigo_qr", unique = true, nullable = false, length = 80)
     private String codigoQr;
 
+    @Column(name = "codigo_qr_expira_en", nullable = false)
+    private LocalDateTime codigoQrExpiraEn;
+
     @PrePersist
     protected void onCreateResidente() {
+        if (this.codigoQrExpiraEn == null) {
+            this.codigoQrExpiraEn = LocalDateTime.now().plusDays(30);
+        }
         if (this.codigoQr == null || this.codigoQr.isBlank()) {
             this.codigoQr = "RES-" + java.util.UUID.randomUUID();
         }

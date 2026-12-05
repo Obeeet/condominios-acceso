@@ -9,13 +9,16 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class ResidenteService {
@@ -24,17 +27,20 @@ public class ResidenteService {
     private final UsuarioRepository usuarioRepository;
     private final UnidadService unidadService;
     private final PasswordEncoder passwordEncoder;
+    private final long vigenciaQrDias;
 
     public ResidenteService(
             ResidenteRepository residenteRepository,
             UsuarioRepository usuarioRepository,
             UnidadService unidadService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            @Value("${app.residente-qr.vigencia-dias:30}") long vigenciaQrDias
     ) {
         this.residenteRepository = residenteRepository;
         this.usuarioRepository = usuarioRepository;
         this.unidadService = unidadService;
         this.passwordEncoder = passwordEncoder;
+        this.vigenciaQrDias = vigenciaQrDias;
     }
 
     public record CrearResidenteRequest(
@@ -92,6 +98,51 @@ public class ResidenteService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Perfil de residente no encontrado"));
     }
 
+    @Transactional(readOnly = true)
+    public Residente buscarPorId(Long id) {
+        return residenteRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Residente no encontrado"));
+    }
+
+    /** Resuelve un QR de residente. Un QR renovado deja de existir; uno vencido se rechaza. */
+    @Transactional(readOnly = true)
+    public Residente buscarPorCodigoQr(String codigoQr) {
+        Residente residente = residenteRepository.findByCodigoQr(codigoQr.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Código de residente no válido"));
+
+        if (!residente.getCodigoQrExpiraEn().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "El QR del residente está vencido. Debe abrir su panel para renovarlo"
+            );
+        }
+        return residente;
+    }
+
+    /** Devuelve el residente con un QR vigente: si el actual ya venció, se renueva solo. */
+    @Transactional
+    public Residente obtenerConQrVigente(String correo) {
+        Residente residente = buscarPorCorreoUsuario(correo);
+        if (!residente.getCodigoQrExpiraEn().isAfter(LocalDateTime.now())) {
+            rotarQr(residente);
+        }
+        return residente;
+    }
+
+    /** Renovación manual (p. ej. si el QR se filtró): el código anterior deja de funcionar. */
+    @Transactional
+    public Residente renovarQr(String correo) {
+        Residente residente = buscarPorCorreoUsuario(correo);
+        rotarQr(residente);
+        return residente;
+    }
+
+    private void rotarQr(Residente residente) {
+        residente.setCodigoQr("RES-" + UUID.randomUUID());
+        residente.setCodigoQrExpiraEn(LocalDateTime.now().plusDays(vigenciaQrDias));
+        residenteRepository.save(residente);
+    }
+
     @Transactional
     public ResidenteResponse crear(CrearResidenteRequest request) {
         String correoNormalizado = request.correo().trim().toLowerCase();
@@ -117,6 +168,8 @@ public class ResidenteService {
                 .usuario(usuarioGuardado)
                 .unidad(unidad)
                 .telefono(request.telefono() != null ? request.telefono().trim() : null)
+                .codigoQr("RES-" + UUID.randomUUID())
+                .codigoQrExpiraEn(LocalDateTime.now().plusDays(vigenciaQrDias))
                 .build();
 
         return ResidenteResponse.fromEntity(residenteRepository.save(residente));
