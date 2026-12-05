@@ -1,0 +1,57 @@
+databases:
+  - name: condominios-db
+    databaseName: condominios_db
+    user: condominios_user
+    plan: free
+
+services:
+  - type: web
+    name: condominios-acceso-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /login
+    disk:
+      name: condominios-uploads
+      mountPath: /app/uploads
+      sizeGB: 1
+    envVars:
+      # Nota: Render entrega DATABASE_URL con prefijo postgres://; pega en DB_URL el formato JDBC:
+      # jdbc:postgresql://<host>:5432/<database>
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        fromDatabase:
+          name: condominios-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: condominios-db
+          property: password
+      - key: JWT_SECRET
+        generateValue: true
+      - key: UPLOADS_DIR
+        value: /app/uploads
+      - key: SEED_ADMIN_EMAIL
+        value: admin@condominios.local
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: SEED_DEMO_PASSWORD
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: MAIL_ENABLED
+        value: "true"
+      - key: MAIL_HOST
+        value: smtp.gmail.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false

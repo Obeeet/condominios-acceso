@@ -1,0 +1,43 @@
+[hidden] {
+  display: none !important;
+}
+
+select,
+textarea {
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+#estado-view {
+  text-align: center;
+}
+
+#estado-view h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.visita-qr {
+  display: block;
+  width: 100%;
+  max-width: 280px;
+  margin: 1rem auto 0;
+  padding: 12px;
+  background: #fff;
+  border-radius: 12px;
+}
