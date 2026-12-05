@@ -74,4 +74,11 @@ public class UnidadService {
 
         return UnidadResponse.fromEntity(unidadRepository.save(unidad));
     }
+
+    @Transactional
+    public UnidadResponse cambiarEstado(Long id, boolean activa) {
+        Unidad unidad = buscarEntidadPorId(id);
+        unidad.setActiva(activa);
+        return UnidadResponse.fromEntity(unidadRepository.save(unidad));
+    }
 }

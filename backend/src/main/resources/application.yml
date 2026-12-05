@@ -37,7 +37,7 @@ spring:
             enable: true
 
 app:
-  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8088}
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
   visitas:
     vigencia-horas: ${VISITA_VIGENCIA_HORAS:12}
   residente-qr:
@@ -50,6 +50,8 @@ app:
   seed:
     admin-email: ${SEED_ADMIN_EMAIL:admin@condominios.local}
     admin-password: ${SEED_ADMIN_PASSWORD:AdminCondo2026!}
+    demo-enabled: ${SEED_DEMO_DATA:true}
+    demo-password: ${SEED_DEMO_PASSWORD:DemoCondo2026!}
   storage:
     uploads-dir: ${UPLOADS_DIR:uploads}
   mail:
@@ -57,4 +59,4 @@ app:
     from: ${MAIL_FROM:no-reply@condominios.local}
 logging:
   level:
-    org.springframework.security: DEBUG
+    org.springframework.security: ${SECURITY_LOG_LEVEL:INFO}

@@ -42,7 +42,51 @@
 
         <section class="panel-card">
             <div class="panel-header">
-                <h2>Mis visitas</h2>
+                <h2>Crear invitación / Pre-autorizar repartidor</h2>
+            </div>
+            <form id="res-inv-form" class="form-grid" autocomplete="off">
+                <label class="field-group">
+                    <span>Nombre del visitante o repartidor *</span>
+                    <input id="res-inv-nombre" type="text" maxlength="120" required />
+                </label>
+                <label class="field-group">
+                    <span>Tipo de visita</span>
+                    <select id="res-inv-tipo">
+                        <option value="VISITA">Visita</option>
+                        <option value="REPARTIDOR">Repartidor</option>
+                        <option value="PROVEEDOR">Proveedor</option>
+                    </select>
+                </label>
+                <label class="field-group">
+                    <span>Correo (para enviar QR)</span>
+                    <input id="res-inv-correo" type="email" maxlength="150" placeholder="visitante@ejemplo.com" />
+                </label>
+                <label class="field-group">
+                    <span>Empresa (opcional)</span>
+                    <input id="res-inv-empresa" type="text" maxlength="100" placeholder="Amazon, DHL, etc." />
+                </label>
+                <label class="field-group">
+                    <span>Vigencia inicio *</span>
+                    <input id="res-inv-inicio" type="datetime-local" required />
+                </label>
+                <label class="field-group">
+                    <span>Vigencia fin *</span>
+                    <input id="res-inv-fin" type="datetime-local" required />
+                </label>
+                <label class="field-group full-col">
+                    <span>Motivo (opcional)</span>
+                    <input id="res-inv-motivo" type="text" maxlength="255" />
+                </label>
+                <div class="full-col actions">
+                    <button id="res-inv-submit" type="submit" class="btn-primary">Generar invitación QR</button>
+                    <span id="res-inv-feedback" class="status-msg inline-msg"></span>
+                </div>
+            </form>
+        </section>
+
+        <section class="panel-card full">
+            <div class="panel-header">
+                <h2>Mis visitas e invitaciones</h2>
                 <button id="inv-reload-btn" type="button" class="btn-outline btn-sm">Actualizar</button>
             </div>
             <div id="inv-msg" class="status-msg">Cargando...</div>
@@ -54,10 +98,33 @@
                         <th>Tipo</th>
                         <th>Estado</th>
                         <th>Vigencia</th>
-                        <th></th>
+                        <th>Acciones</th>
                     </tr>
                     </thead>
                     <tbody id="inv-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="panel-card full">
+            <div class="panel-header">
+                <h2>Mis paquetes en caseta</h2>
+                <button id="res-paq-reload-btn" type="button" class="btn-outline btn-sm">Actualizar</button>
+            </div>
+            <div id="res-paq-msg" class="status-msg">Cargando...</div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Empresa / Guía</th>
+                        <th>Descripción</th>
+                        <th>Estado</th>
+                        <th>Recepción</th>
+                        <th>Entrega</th>
+                        <th>Foto</th>
+                    </tr>
+                    </thead>
+                    <tbody id="res-paq-body"></tbody>
                 </table>
             </div>
         </section>
@@ -124,12 +191,80 @@
         </article>
     </section>
 
+    <section id="staff-caseta" class="panel-card" hidden>
+        <div class="panel-header">
+            <h2>Registro en caseta (Repartidor sin aviso / Entrada manual)</h2>
+            <button id="caseta-reload-btn" type="button" class="btn-outline btn-sm">Actualizar solicitudes</button>
+        </div>
+        <form id="caseta-form" class="form-grid" autocomplete="off">
+            <label class="field-group">
+                <span>Modo de registro</span>
+                <select id="caseta-modo">
+                    <option value="SOLICITUD">Solicitar aprobación por correo al residente</option>
+                    <option value="MANUAL">Entrada manual directa</option>
+                </select>
+            </label>
+            <label class="field-group">
+                <span>Unidad destino *</span>
+                <select id="caseta-unidad" required>
+                    <option value="">Selecciona una unidad</option>
+                </select>
+            </label>
+            <label class="field-group">
+                <span>Nombre del repartidor / visitante *</span>
+                <input id="caseta-nombre" type="text" maxlength="120" required />
+            </label>
+            <label class="field-group">
+                <span>Empresa</span>
+                <input id="caseta-empresa" type="text" maxlength="100" placeholder="Mercado Libre, FedEx, Uber..." />
+            </label>
+            <label class="field-group">
+                <span>Tipo de visita</span>
+                <select id="caseta-tipo">
+                    <option value="REPARTIDOR">Repartidor</option>
+                    <option value="VISITA">Visita</option>
+                    <option value="PROVEEDOR">Proveedor</option>
+                </select>
+            </label>
+            <label class="field-group">
+                <span>Foto de evidencia (opcional)</span>
+                <input id="caseta-foto" type="file" accept="image/jpeg,image/png,image/webp" />
+            </label>
+            <label class="field-group full-col">
+                <span>Motivo / Observaciones</span>
+                <input id="caseta-motivo" type="text" maxlength="255" />
+            </label>
+            <div class="full-col actions">
+                <button id="caseta-submit" type="submit" class="btn-primary">Registrar en caseta</button>
+                <span id="caseta-feedback" class="status-msg inline-msg"></span>
+            </div>
+        </form>
+
+        <h3 class="subhead">Solicitudes e invitaciones recientes</h3>
+        <div id="caseta-list-msg" class="status-msg">Cargando solicitudes...</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Unidad</th>
+                    <th>Persona / Empresa</th>
+                    <th>Tipo</th>
+                    <th>Estado</th>
+                    <th>Acciones</th>
+                </tr>
+                </thead>
+                <tbody id="caseta-inv-body"></tbody>
+            </table>
+        </div>
+    </section>
+
     <section id="staff-records" class="panel-card" hidden>
         <div class="panel-header">
             <h2>Registros de acceso recientes</h2>
             <button id="refresh-btn" type="button" class="btn-primary">Actualizar</button>
         </div>
         <div id="status-msg" class="status-msg">Consultando /api/accesos...</div>
+        <input type="file" id="acceso-evidencia-input" accept="image/jpeg,image/png,image/webp" hidden />
         <div class="table-wrap">
             <table>
                 <thead>
@@ -139,10 +274,77 @@
                     <th>Tipo</th>
                     <th>Unidad</th>
                     <th>Entrada</th>
+                    <th>Evidencia</th>
                     <th>Salida</th>
                 </tr>
                 </thead>
                 <tbody id="records-body"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="staff-paquetes" class="panel-card" hidden>
+        <div class="panel-header">
+            <h2>Paquetería en caseta</h2>
+            <div class="actions">
+                <select id="paq-filtro-estado" aria-label="Filtrar estado">
+                    <option value="">Todos</option>
+                    <option value="EN_CASETA">En caseta</option>
+                    <option value="ENTREGADO">Entregados</option>
+                </select>
+                <button id="paq-reload-btn" type="button" class="btn-outline btn-sm">Actualizar</button>
+            </div>
+        </div>
+
+        <form id="paq-form" class="form-grid" autocomplete="off">
+            <label class="field-group">
+                <span>Unidad *</span>
+                <select id="paq-unidad" required>
+                    <option value="">Selecciona una unidad</option>
+                </select>
+            </label>
+            <label class="field-group">
+                <span>Empresa de paquetería *</span>
+                <input id="paq-empresa" type="text" maxlength="100" placeholder="Amazon, DHL, Estafeta..." required />
+            </label>
+            <label class="field-group">
+                <span>Descripción del paquete *</span>
+                <input id="paq-descripcion" type="text" maxlength="255" placeholder="Caja mediana / Sobre..." required />
+            </label>
+            <label class="field-group">
+                <span>Destinatario (opcional)</span>
+                <input id="paq-destinatario" type="text" maxlength="120" />
+            </label>
+            <label class="field-group">
+                <span>Código de rastreo (opcional)</span>
+                <input id="paq-rastreo" type="text" maxlength="100" />
+            </label>
+            <label class="field-group">
+                <span>Foto del paquete (opcional)</span>
+                <input id="paq-foto" type="file" accept="image/jpeg,image/png,image/webp" />
+            </label>
+            <div class="full-col actions">
+                <button id="paq-submit" type="submit" class="btn-primary">Registrar paquete y avisar</button>
+                <span id="paq-feedback" class="status-msg inline-msg"></span>
+            </div>
+        </form>
+
+        <div id="paq-msg" class="status-msg">Cargando paquetes...</div>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Unidad</th>
+                    <th>Empresa / Guía</th>
+                    <th>Descripción</th>
+                    <th>Estado</th>
+                    <th>Recepción</th>
+                    <th>Entrega</th>
+                    <th>Acciones</th>
+                </tr>
+                </thead>
+                <tbody id="paq-body"></tbody>
             </table>
         </div>
     </section>
@@ -176,16 +378,107 @@
         </div>
     </section>
 
+    <section id="admin-panel" class="panel-card" hidden>
+        <div class="panel-header">
+            <h2>Administración (Unidades, Residentes y Guardias)</h2>
+            <button id="admin-reload-btn" type="button" class="btn-outline btn-sm">Actualizar catálogos</button>
+        </div>
+        <div class="admin-grid">
+            <form id="admin-unidad-form" class="subcard" autocomplete="off">
+                <h3>Nueva unidad</h3>
+                <label class="field-group">
+                    <span>Código *</span>
+                    <input id="adm-uni-codigo" type="text" maxlength="30" placeholder="C-301" required />
+                </label>
+                <label class="field-group">
+                    <span>Torre o calle</span>
+                    <input id="adm-uni-torre" type="text" maxlength="80" placeholder="Torre C" />
+                </label>
+                <label class="field-group">
+                    <span>Número o lote *</span>
+                    <input id="adm-uni-numero" type="text" maxlength="40" placeholder="301" required />
+                </label>
+                <button type="submit" class="btn-primary btn-sm">Crear unidad</button>
+                <span id="adm-uni-msg" class="status-msg"></span>
+            </form>
+
+            <form id="admin-residente-form" class="subcard" autocomplete="off">
+                <h3>Nuevo residente</h3>
+                <label class="field-group">
+                    <span>Nombre completo *</span>
+                    <input id="adm-res-nombre" type="text" maxlength="120" required />
+                </label>
+                <label class="field-group">
+                    <span>Correo *</span>
+                    <input id="adm-res-correo" type="email" maxlength="150" required />
+                </label>
+                <label class="field-group">
+                    <span>Contraseña *</span>
+                    <input id="adm-res-pass" type="password" minlength="6" required />
+                </label>
+                <label class="field-group">
+                    <span>Teléfono</span>
+                    <input id="adm-res-tel" type="text" maxlength="30" />
+                </label>
+                <label class="field-group">
+                    <span>Unidad *</span>
+                    <select id="adm-res-unidad" required>
+                        <option value="">Selecciona una unidad</option>
+                    </select>
+                </label>
+                <button type="submit" class="btn-primary btn-sm">Crear residente</button>
+                <span id="adm-res-msg" class="status-msg"></span>
+            </form>
+
+            <form id="admin-staff-form" class="subcard" autocomplete="off">
+                <h3>Nuevo guardia / admin</h3>
+                <label class="field-group">
+                    <span>Nombre completo *</span>
+                    <input id="adm-stf-nombre" type="text" maxlength="120" required />
+                </label>
+                <label class="field-group">
+                    <span>Correo *</span>
+                    <input id="adm-stf-correo" type="email" maxlength="150" required />
+                </label>
+                <label class="field-group">
+                    <span>Contraseña *</span>
+                    <input id="adm-stf-pass" type="password" minlength="6" required />
+                </label>
+                <label class="field-group">
+                    <span>Rol *</span>
+                    <select id="adm-stf-rol">
+                        <option value="GUARDIA">GUARDIA</option>
+                        <option value="ADMIN">ADMIN</option>
+                    </select>
+                </label>
+                <button type="submit" class="btn-primary btn-sm">Crear usuario</button>
+                <span id="adm-stf-msg" class="status-msg"></span>
+            </form>
+        </div>
+    </section>
+
     <div id="staff-report" class="reporte-pdf-controls" hidden>
         <select id="periodoReportePdf">
             <option value="diario">Reporte diario</option>
             <option value="semanal">Reporte semanal</option>
             <option value="mensual">Reporte mensual</option>
         </select>
-        <button type="button" id="btnDescargarReportePdf">Descargar PDF</button>
+        <button type="button" id="btnDescargarReportePdf" class="btn-primary">Descargar PDF Accesos</button>
+        <button type="button" id="btnDescargarReportePaquetesPdf" class="btn-outline" hidden>Descargar PDF Paquetes</button>
     </div>
 
 </main>
+
+<div id="preview-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="panel-header">
+            <h2 id="modal-title">Vista previa</h2>
+            <button id="modal-close-btn" type="button" class="btn-outline btn-sm">Cerrar</button>
+        </div>
+        <p id="modal-subtitle" class="hint"></p>
+        <img id="modal-img" class="modal-img" alt="Vista previa" />
+    </div>
+</div>
 
 <!-- Lector de QR por cámara (funciona en Firefox, Chrome y Safari) -->
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>

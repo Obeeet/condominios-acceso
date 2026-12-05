@@ -76,12 +76,20 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
   margin-bottom: 1rem;
 }
 
 .panel-header h2 {
   margin: 0;
   font-size: 1.15rem;
+}
+
+.subhead {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 0.95rem;
+  color: var(--muted);
 }
 
 .btn-primary,
@@ -108,6 +116,11 @@ body {
   color: var(--muted);
   font-size: 0.9rem;
   margin-bottom: 0.75rem;
+}
+
+.inline-msg {
+  margin: 0;
+  align-self: center;
 }
 
 .table-wrap {
@@ -147,6 +160,7 @@ th {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .btn-sm {
@@ -186,6 +200,62 @@ th {
 .pill.rechazada,
 .pill.vencida,
 .pill.cancelada { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+/* ---------- Formularios ---------- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.field-group span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.field-group input,
+.field-group select,
+.reporte-pdf-controls select,
+#paq-filtro-estado {
+  padding: 0.52rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+}
+
+.full-col {
+  grid-column: 1 / -1;
+}
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.subcard {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.subcard h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.98rem;
+}
 
 /* ---------- Residente ---------- */
 .resident-grid {
@@ -261,8 +331,8 @@ th {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+  align-items: center;
 }
-
 
 /* ---------- Historial ---------- */
 .resident-grid .full {
@@ -302,4 +372,36 @@ th {
   gap: 0.4rem;
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+/* ---------- Modal ---------- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+}
+
+.modal-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  max-width: 460px;
+  width: 100%;
+  text-align: center;
+}
+
+.modal-img {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  margin: 0.5rem auto 0;
+  border-radius: 10px;
+  background: #fff;
+  padding: 8px;
 }

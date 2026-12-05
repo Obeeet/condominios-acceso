@@ -74,6 +74,9 @@ public class Invitacion {
     @Column(length = 255)
     private String motivo;
 
+    @Column(name = "evidencia_archivo", length = 255)
+    private String evidenciaArchivo;
+
     @Column(name = "creado_en", nullable = false, updatable = false)
     private LocalDateTime creadoEn;
 

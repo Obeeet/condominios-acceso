@@ -1,4 +1,3 @@
-const API_BASE = "http://localhost:8088";
 const form = document.getElementById("login-form");
 const errorBox = document.getElementById("error-box");
 const submitBtn = document.getElementById("submit-btn");

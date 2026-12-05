@@ -9,6 +9,7 @@ import com.condominio.backend.service.AccesoService.ValidarQrRequest;
 import com.condominio.backend.service.ReporteAccesoPdfService;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -26,6 +27,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/accesos")
@@ -35,7 +37,8 @@ public class AccesoController {
     private final ReporteAccesoPdfService reporteAccesoPdfService;
 
     public AccesoController(AccesoService accesoService, ReporteAccesoPdfService reporteAccesoPdfService) {
-        this.accesoService = accesoService; this.reporteAccesoPdfService = reporteAccesoPdfService;
+        this.accesoService = accesoService;
+        this.reporteAccesoPdfService = reporteAccesoPdfService;
     }
 
     @GetMapping("/reporte.pdf")
@@ -44,14 +47,11 @@ public class AccesoController {
             @RequestParam(name = "periodo", defaultValue = "diario") String periodo
     ) {
         byte[] pdfBytes = reporteAccesoPdfService.generarPdf(periodo);
-        String filename = "reporte-accesos-" + periodo.toLowerCase(java.util.Locale.ROOT) + ".pdf";
+        String filename = "reporte-accesos-" + periodo.toLowerCase(Locale.ROOT) + ".pdf";
 
         return ResponseEntity.ok()
-                .header(org.springframework.http.HttpHeaders.CONTENT_TYPE, org.springframework.http.MediaType.APPLICATION_PDF_VALUE)
-                .header(
-                        org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"" + filename + "\""
-                )
+                .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .body(pdfBytes);
     }
 
@@ -101,7 +101,7 @@ public class AccesoController {
     }
 
     @PostMapping("/entrada-manual")
-    @PreAuthorize("hasRole('GUARDIA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
     public ResponseEntity<RegistroAccesoResponse> registrarEntradaManual(
             Authentication authentication,
             @Valid @RequestBody RegistrarEntradaManualRequest request
@@ -111,7 +111,7 @@ public class AccesoController {
     }
 
     @PostMapping(value = "/{id}/evidencia", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('GUARDIA')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
     public ResponseEntity<RegistroAccesoResponse> subirEvidencia(
             @PathVariable Long id,
             Authentication authentication,
@@ -121,9 +121,16 @@ public class AccesoController {
     }
 
     @GetMapping("/{id}/evidencia")
-    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
-    public ResponseEntity<byte[]> verEvidencia(@PathVariable Long id) {
-        EvidenciaArchivoDto evidencia = accesoService.obtenerEvidencia(id);
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA', 'RESIDENTE')")
+    public ResponseEntity<byte[]> verEvidencia(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        EvidenciaArchivoDto evidencia = accesoService.obtenerEvidencia(
+                id,
+                authentication.getName(),
+                esSoloResidente(authentication)
+        );
         return ResponseEntity.ok()
                 .contentType(evidencia.mediaType())
                 .body(evidencia.contenido());
@@ -136,5 +143,13 @@ public class AccesoController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(accesoService.registrarSalida(id, authentication.getName()));
+    }
+
+    private boolean esSoloResidente(Authentication authentication) {
+        boolean tieneResidente = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_RESIDENTE".equals(a.getAuthority()));
+        boolean tieneStaff = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_GUARDIA".equals(a.getAuthority()));
+        return tieneResidente && !tieneStaff;
     }
 }

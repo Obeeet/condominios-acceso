@@ -1,9 +1,10 @@
 package com.condominio.backend.controller;
 
-import com.condominio.backend.model.Invitacion;
 import com.condominio.backend.service.InvitacionService;
 import com.condominio.backend.service.InvitacionService.CrearInvitacionRequest;
+import com.condominio.backend.service.InvitacionService.EvidenciaArchivoDto;
 import com.condominio.backend.service.InvitacionService.InvitacionResponse;
+import com.condominio.backend.service.InvitacionService.SolicitudCasetaRequest;
 import com.condominio.backend.service.QrService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -17,7 +18,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -49,17 +52,71 @@ public class InvitacionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(creada);
     }
 
+    @PostMapping("/solicitud-caseta")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
+    public ResponseEntity<InvitacionResponse> crearSolicitudCaseta(
+            @Valid @RequestBody SolicitudCasetaRequest request
+    ) {
+        InvitacionResponse creada = invitacionService.crearSolicitudDesdeCaseta(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(creada);
+    }
+
+    @PostMapping(value = "/{id}/evidencia", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA')")
+    public ResponseEntity<InvitacionResponse> subirEvidenciaSolicitud(
+            @PathVariable Long id,
+            @RequestParam("archivo") MultipartFile archivo
+    ) {
+        return ResponseEntity.ok(invitacionService.adjuntarEvidenciaSolicitud(id, archivo));
+    }
+
+    @GetMapping("/{id}/evidencia")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA', 'RESIDENTE')")
+    public ResponseEntity<byte[]> verEvidenciaSolicitud(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        EvidenciaArchivoDto evidencia = invitacionService.obtenerEvidenciaSolicitud(
+                id,
+                authentication.getName(),
+                esSoloResidente(authentication)
+        );
+        return ResponseEntity.ok()
+                .contentType(evidencia.mediaType())
+                .body(evidencia.contenido());
+    }
+
     @GetMapping("/mias")
     @PreAuthorize("hasRole('RESIDENTE')")
     public ResponseEntity<List<InvitacionResponse>> misInvitaciones(Authentication authentication) {
         return ResponseEntity.ok(invitacionService.listarMisInvitaciones(authentication.getName()));
     }
 
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA', 'RESIDENTE')")
+    public ResponseEntity<InvitacionResponse> obtenerPorId(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(invitacionService.obtenerPorIdParaUsuario(
+                id,
+                authentication.getName(),
+                esSoloResidente(authentication)
+        ));
+    }
+
     @GetMapping(value = "/{id}/qr", produces = MediaType.IMAGE_PNG_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'GUARDIA', 'RESIDENTE')")
-    public ResponseEntity<byte[]> obtenerQrPng(@PathVariable Long id) {
-        Invitacion invitacion = invitacionService.buscarEntidadPorId(id);
-        byte[] imagenPng = qrService.generarPngBytes(invitacion.getCodigoQr(), 300, 300);
+    public ResponseEntity<byte[]> obtenerQrPng(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        String codigoQr = invitacionService.obtenerQrParaUsuario(
+                id,
+                authentication.getName(),
+                esSoloResidente(authentication)
+        );
+        byte[] imagenPng = qrService.generarPngBytes(codigoQr, 300, 300);
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_PNG)
                 .body(imagenPng);
@@ -90,5 +147,13 @@ public class InvitacionController {
             Authentication authentication
     ) {
         return ResponseEntity.ok(invitacionService.cancelar(id, authentication.getName()));
+    }
+
+    private boolean esSoloResidente(Authentication authentication) {
+        boolean tieneResidente = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_RESIDENTE".equals(a.getAuthority()));
+        boolean tieneStaff = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ROLE_GUARDIA".equals(a.getAuthority()));
+        return tieneResidente && !tieneStaff;
     }
 }

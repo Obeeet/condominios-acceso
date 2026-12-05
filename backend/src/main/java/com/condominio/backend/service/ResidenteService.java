@@ -104,6 +104,29 @@ public class ResidenteService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Residente no encontrado"));
     }
 
+    @Transactional(readOnly = true)
+    public Residente buscarPrimerResidenteActivoPorUnidad(Long unidadId) {
+        return residenteRepository.findByUnidadId(unidadId).stream()
+                .filter(r -> r.getUsuario() != null && Boolean.TRUE.equals(r.getUsuario().getActivo()))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "La unidad seleccionada no tiene residentes activos para autorizar la visita"
+                ));
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> obtenerCorreosActivosPorUnidad(Long unidadId) {
+        return residenteRepository.findByUnidadId(unidadId).stream()
+                .filter(r -> r.getUsuario() != null
+                        && Boolean.TRUE.equals(r.getUsuario().getActivo())
+                        && r.getUsuario().getCorreo() != null
+                        && !r.getUsuario().getCorreo().isBlank())
+                .map(r -> r.getUsuario().getCorreo().trim())
+                .distinct()
+                .toList();
+    }
+
     /** Resuelve un QR de residente. Un QR renovado deja de existir; uno vencido se rechaza. */
     @Transactional(readOnly = true)
     public Residente buscarPorCodigoQr(String codigoQr) {

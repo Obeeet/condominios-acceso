@@ -45,6 +45,7 @@ public class AccesoService {
     private final UsuarioRepository usuarioRepository;
     private final AlmacenamientoEvidenciaService almacenamientoEvidenciaService;
     private final ResidenteService residenteService;
+    private final NotificacionCorreoService notificacionCorreoService;
 
     public AccesoService(
             InvitacionRepository invitacionRepository,
@@ -52,7 +53,8 @@ public class AccesoService {
             UnidadService unidadService,
             UsuarioRepository usuarioRepository,
             AlmacenamientoEvidenciaService almacenamientoEvidenciaService,
-            ResidenteService residenteService
+            ResidenteService residenteService,
+            NotificacionCorreoService notificacionCorreoService
     ) {
         this.invitacionRepository = invitacionRepository;
         this.registroAccesoRepository = registroAccesoRepository;
@@ -60,12 +62,14 @@ public class AccesoService {
         this.usuarioRepository = usuarioRepository;
         this.almacenamientoEvidenciaService = almacenamientoEvidenciaService;
         this.residenteService = residenteService;
+        this.notificacionCorreoService = notificacionCorreoService;
     }
 
     public record ValidarQrRequest(
             @NotBlank(message = "El código QR es obligatorio")
             String codigoQr,
-            String observaciones
+            String observaciones,
+            Long unidadIdEsperada
     ) {}
 
     public record RegistrarEntradaManualRequest(
@@ -136,6 +140,14 @@ public class AccesoService {
         Invitacion invitacion = invitacionRepository.findByCodigoQr(codigo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Código QR no encontrado"));
 
+        if (request.unidadIdEsperada() != null
+                && !invitacion.getUnidad().getId().equals(request.unidadIdEsperada())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este código QR pertenece a otra unidad (" + invitacion.getUnidad().getCodigo() + ")"
+            );
+        }
+
         LocalDateTime ahora = LocalDateTime.now();
 
         if (!"ACTIVA".equals(invitacion.getEstado())) {
@@ -170,11 +182,14 @@ public class AccesoService {
                 .empresaVisitante(invitacionActualizada.getEmpresaVisitante())
                 .tipoVisita(invitacionActualizada.getTipoVisita())
                 .metodoAcceso("QR")
+                .evidenciaArchivo(invitacionActualizada.getEvidenciaArchivo())
                 .observaciones(normalizarOpcional(request.observaciones()))
                 .fechaEntrada(ahora)
                 .build();
 
-        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+        RegistroAcceso guardado = registroAccesoRepository.save(registro);
+        notificarLlegadaAUnidad(guardado);
+        return RegistroAccesoResponse.fromEntity(guardado);
     }
 
     /**
@@ -188,19 +203,31 @@ public class AccesoService {
         String codigo = extraerCodigo(request.codigoQr());
 
         if (codigo.startsWith("RES-")) {
-            return escanearResidente(correoOperador, codigo, request.observaciones());
+            return escanearResidente(correoOperador, codigo, request.observaciones(), request.unidadIdEsperada());
         }
 
         RegistroAccesoResponse registro = validarQrYRegistrarEntrada(
                 correoOperador,
-                new ValidarQrRequest(codigo, request.observaciones())
+                new ValidarQrRequest(codigo, request.observaciones(), request.unidadIdEsperada())
         );
         return new EscaneoResponse("ENTRADA", "INVITACION", registro);
     }
 
-    private EscaneoResponse escanearResidente(String correoOperador, String codigo, String observaciones) {
+    private EscaneoResponse escanearResidente(
+            String correoOperador,
+            String codigo,
+            String observaciones,
+            Long unidadIdEsperada
+    ) {
         Usuario operador = buscarGuardiaActivo(correoOperador);
         Residente residente = residenteService.buscarPorCodigoQr(codigo);
+
+        if (unidadIdEsperada != null && !residente.getUnidad().getId().equals(unidadIdEsperada)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Este QR de residente pertenece a otra unidad (" + residente.getUnidad().getCodigo() + ")"
+            );
+        }
 
         if (!Boolean.TRUE.equals(residente.getUsuario().getActivo())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El residente está inactivo");
@@ -285,7 +312,9 @@ public class AccesoService {
                 .fechaEntrada(LocalDateTime.now())
                 .build();
 
-        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+        RegistroAcceso guardado = registroAccesoRepository.save(registro);
+        notificarLlegadaAUnidad(guardado);
+        return RegistroAccesoResponse.fromEntity(guardado);
     }
 
     @Transactional
@@ -298,8 +327,17 @@ public class AccesoService {
     }
 
     @Transactional(readOnly = true)
-    public EvidenciaArchivoDto obtenerEvidencia(Long registroId) {
+    public EvidenciaArchivoDto obtenerEvidencia(Long registroId, String correoSolicitante, boolean esResidente) {
         RegistroAcceso registro = buscarRegistroPorId(registroId);
+        if (esResidente) {
+            Residente residente = residenteService.buscarPorCorreoUsuario(correoSolicitante);
+            if (!registro.getUnidad().getId().equals(residente.getUnidad().getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No tienes permiso para ver evidencia de otra unidad"
+                );
+            }
+        }
         Path archivo = almacenamientoEvidenciaService.resolverArchivo(registro.getEvidenciaArchivo());
         try {
             byte[] bytes = Files.readAllBytes(archivo);
@@ -363,6 +401,18 @@ public class AccesoService {
         return registroAccesoRepository.findTop50ByOrderByFechaEntradaDesc().stream()
                 .map(RegistroAccesoResponse::fromEntity)
                 .toList();
+    }
+
+    private void notificarLlegadaAUnidad(RegistroAcceso registro) {
+        List<String> correos = residenteService.obtenerCorreosActivosPorUnidad(registro.getUnidad().getId());
+        notificacionCorreoService.notificarLlegadaVisita(
+                correos,
+                registro.getUnidad().getCodigo(),
+                registro.getNombreVisitante(),
+                registro.getTipoVisita(),
+                registro.getMetodoAcceso(),
+                registro.getFechaEntrada()
+        );
     }
 
     private RegistroAcceso buscarRegistroPorId(Long registroId) {

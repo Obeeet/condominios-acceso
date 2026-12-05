@@ -2,6 +2,7 @@ package com.condominio.backend.service;
 
 import com.condominio.backend.model.Invitacion;
 import com.condominio.backend.model.Residente;
+import com.condominio.backend.model.Unidad;
 import com.condominio.backend.model.Visitante;
 import com.condominio.backend.repository.InvitacionRepository;
 import com.condominio.backend.repository.VisitanteRepository;
@@ -11,11 +12,18 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -24,10 +32,13 @@ import java.util.UUID;
 public class InvitacionService {
 
     private static final Set<String> TIPOS_VALIDOS = Set.of("VISITA", "REPARTIDOR", "PROVEEDOR");
+    private static final long HORAS_VIGENCIA_CASETA = 2;
 
     private final InvitacionRepository invitacionRepository;
     private final VisitanteRepository visitanteRepository;
     private final ResidenteService residenteService;
+    private final UnidadService unidadService;
+    private final AlmacenamientoEvidenciaService almacenamientoEvidenciaService;
     private final NotificacionCorreoService notificacionCorreoService;
     private final long vigenciaHorasAutoRegistro;
 
@@ -35,29 +46,70 @@ public class InvitacionService {
             InvitacionRepository invitacionRepository,
             VisitanteRepository visitanteRepository,
             ResidenteService residenteService,
+            UnidadService unidadService,
+            AlmacenamientoEvidenciaService almacenamientoEvidenciaService,
             NotificacionCorreoService notificacionCorreoService,
             @Value("${app.visitas.vigencia-horas:12}") long vigenciaHorasAutoRegistro
     ) {
         this.invitacionRepository = invitacionRepository;
         this.visitanteRepository = visitanteRepository;
         this.residenteService = residenteService;
+        this.unidadService = unidadService;
+        this.almacenamientoEvidenciaService = almacenamientoEvidenciaService;
         this.notificacionCorreoService = notificacionCorreoService;
         this.vigenciaHorasAutoRegistro = vigenciaHorasAutoRegistro;
     }
 
     public record CrearInvitacionRequest(
             @NotBlank(message = "El nombre del visitante es obligatorio")
+            @Size(max = 120, message = "El nombre del visitante es demasiado largo")
             String nombreVisitante,
+
+            @Email(message = "El correo del visitante no tiene un formato válido")
+            @Size(max = 150, message = "El correo del visitante es demasiado largo")
             String correoVisitante,
+
+            @Size(max = 30, message = "El teléfono es demasiado largo")
             String telefonoVisitante,
+
+            @Size(max = 100, message = "La empresa es demasiado larga")
             String empresaVisitante,
+
+            @Size(max = 60, message = "La identificación es demasiado larga")
             String identificacionVisitante,
+
             String tipoVisita,
+
             @NotNull(message = "La fecha de inicio de vigencia es obligatoria")
             LocalDateTime vigenciaInicio,
+
             @NotNull(message = "La fecha de fin de vigencia es obligatoria")
             LocalDateTime vigenciaFin,
+
+            @Size(max = 255, message = "El motivo es demasiado largo")
             String motivo
+    ) {}
+
+    public record SolicitudCasetaRequest(
+            @NotNull(message = "El id de la unidad es obligatorio")
+            Long unidadId,
+
+            @NotBlank(message = "El nombre del repartidor o visitante es obligatorio")
+            @Size(max = 120, message = "El nombre es demasiado largo")
+            String nombreVisitante,
+
+            @Size(max = 100, message = "La empresa es demasiado larga")
+            String empresaVisitante,
+
+            String tipoVisita,
+
+            @Size(max = 255, message = "El motivo es demasiado largo")
+            String motivo
+    ) {}
+
+    public record EvidenciaArchivoDto(
+            byte[] contenido,
+            MediaType mediaType
     ) {}
 
     public record InvitacionResponse(
@@ -75,6 +127,7 @@ public class InvitacionService {
             LocalDateTime vigenciaInicio,
             LocalDateTime vigenciaFin,
             String motivo,
+            String evidenciaArchivo,
             LocalDateTime creadoEn
     ) {
         public static InvitacionResponse fromEntity(Invitacion inv) {
@@ -93,6 +146,7 @@ public class InvitacionService {
                     inv.getVigenciaInicio(),
                     inv.getVigenciaFin(),
                     inv.getMotivo(),
+                    inv.getEvidenciaArchivo(),
                     inv.getCreadoEn()
             );
         }
@@ -155,7 +209,7 @@ public class InvitacionService {
     @Transactional
     public VisitaPublicaResponse autoRegistrarVisita(AutoRegistroVisitaRequest request) {
         Residente residente = buscarResidenteActivoPorCodigo(request.codigoResidente());
-        String tipo = normalizarTipo(request.tipoVisita());
+        String tipo = normalizarTipo(request.tipoVisita(), "VISITA");
 
         LocalDateTime ahora = LocalDateTime.now();
         LocalDateTime fin = ahora.plusHours(vigenciaHorasAutoRegistro);
@@ -189,7 +243,100 @@ public class InvitacionService {
                 .build();
 
         Invitacion guardada = invitacionRepository.save(invitacion);
+        notificacionCorreoService.notificarSolicitudPendienteResidente(
+                residente.getUsuario().getCorreo(),
+                residente.getUsuario().getNombre(),
+                residente.getUnidad().getCodigo(),
+                guardada.getNombreVisitante(),
+                guardada.getTipoVisita(),
+                guardada.getEmpresaVisitante(),
+                guardada.getMotivo()
+        );
         return VisitaPublicaResponse.fromEntity(guardada, guardada.getEstado());
+    }
+
+    /** El guardia registra un repartidor o visita sin aviso en caseta y se pide autorización al residente. */
+    @Transactional
+    public InvitacionResponse crearSolicitudDesdeCaseta(SolicitudCasetaRequest request) {
+        Unidad unidad = unidadService.buscarEntidadPorId(request.unidadId());
+        if (!Boolean.TRUE.equals(unidad.getActiva())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La unidad seleccionada está inactiva");
+        }
+
+        Residente residente = residenteService.buscarPrimerResidenteActivoPorUnidad(unidad.getId());
+        String tipo = normalizarTipo(request.tipoVisita(), "REPARTIDOR");
+
+        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime fin = ahora.plusHours(HORAS_VIGENCIA_CASETA);
+
+        Visitante visitante = resolverOGuardarVisitante(new CrearInvitacionRequest(
+                request.nombreVisitante(),
+                null,
+                null,
+                request.empresaVisitante(),
+                null,
+                tipo,
+                ahora,
+                fin,
+                request.motivo()
+        ));
+
+        Invitacion invitacion = Invitacion.builder()
+                .codigoQr(generarCodigoQrUnico())
+                .unidad(unidad)
+                .residente(residente)
+                .visitante(visitante)
+                .nombreVisitante(request.nombreVisitante().trim())
+                .empresaVisitante(normalizarOpcional(request.empresaVisitante()))
+                .tipoVisita(tipo)
+                .estado("PENDIENTE_APROBACION")
+                .vigenciaInicio(ahora)
+                .vigenciaFin(fin)
+                .motivo(normalizarOpcional(request.motivo()))
+                .build();
+
+        Invitacion guardada = invitacionRepository.save(invitacion);
+        notificacionCorreoService.notificarSolicitudPendienteResidente(
+                residente.getUsuario().getCorreo(),
+                residente.getUsuario().getNombre(),
+                unidad.getCodigo(),
+                guardada.getNombreVisitante(),
+                guardada.getTipoVisita(),
+                guardada.getEmpresaVisitante(),
+                guardada.getMotivo()
+        );
+        return InvitacionResponse.fromEntity(guardada);
+    }
+
+    @Transactional
+    public InvitacionResponse adjuntarEvidenciaSolicitud(Long id, MultipartFile archivo) {
+        Invitacion invitacion = buscarEntidadPorId(id);
+        String nombreArchivo = almacenamientoEvidenciaService.guardarEvidencia(archivo);
+        invitacion.setEvidenciaArchivo(nombreArchivo);
+        return InvitacionResponse.fromEntity(invitacionRepository.save(invitacion));
+    }
+
+    @Transactional(readOnly = true)
+    public EvidenciaArchivoDto obtenerEvidenciaSolicitud(Long id, String correoUsuario, boolean esResidente) {
+        Invitacion invitacion = buscarEntidadPorId(id);
+        if (esResidente) {
+            Residente residente = residenteService.buscarPorCorreoUsuario(correoUsuario);
+            if (!invitacion.getUnidad().getId().equals(residente.getUnidad().getId())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para ver evidencia de otra unidad");
+            }
+        }
+        Path archivo = almacenamientoEvidenciaService.resolverArchivo(invitacion.getEvidenciaArchivo());
+        try {
+            byte[] bytes = Files.readAllBytes(archivo);
+            MediaType mediaType = MediaTypeFactory.getMediaType(archivo.getFileName().toString())
+                    .orElse(MediaType.APPLICATION_OCTET_STREAM);
+            return new EvidenciaArchivoDto(bytes, mediaType);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "No se pudo leer el archivo de evidencia"
+            );
+        }
     }
 
     @Transactional(readOnly = true)
@@ -217,8 +364,8 @@ public class InvitacionService {
         Residente residente = residenteService.buscarPorCorreoUsuario(correoResidente);
         Invitacion invitacion = buscarEntidadPorId(invitacionId);
 
-        if (!invitacion.getResidente().getId().equals(residente.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes gestionar solicitudes de otro residente");
+        if (!invitacion.getUnidad().getId().equals(residente.getUnidad().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes gestionar solicitudes de otra unidad");
         }
 
         if (!"PENDIENTE_APROBACION".equals(invitacion.getEstado())) {
@@ -247,8 +394,39 @@ public class InvitacionService {
     @Transactional(readOnly = true)
     public List<InvitacionResponse> listarTodas() {
         return invitacionRepository.findAll().stream()
+                .sorted(Comparator.comparing(Invitacion::getCreadoEn, Comparator.nullsLast(Comparator.reverseOrder())))
                 .map(InvitacionResponse::fromEntity)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public InvitacionResponse obtenerPorIdParaUsuario(Long id, String correoUsuario, boolean esResidente) {
+        Invitacion invitacion = buscarEntidadPorId(id);
+        if (esResidente) {
+            Residente residente = residenteService.buscarPorCorreoUsuario(correoUsuario);
+            if (!invitacion.getUnidad().getId().equals(residente.getUnidad().getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No tienes permiso para consultar invitaciones de otra unidad"
+                );
+            }
+        }
+        return InvitacionResponse.fromEntity(invitacion);
+    }
+
+    @Transactional(readOnly = true)
+    public String obtenerQrParaUsuario(Long id, String correoUsuario, boolean esResidente) {
+        Invitacion invitacion = buscarEntidadPorId(id);
+        if (esResidente) {
+            Residente residente = residenteService.buscarPorCorreoUsuario(correoUsuario);
+            if (!invitacion.getUnidad().getId().equals(residente.getUnidad().getId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "No tienes permiso para consultar el QR de otra unidad"
+                );
+            }
+        }
+        return invitacion.getCodigoQr();
     }
 
     @Transactional
@@ -269,17 +447,7 @@ public class InvitacionService {
             );
         }
 
-        String tipoNormalizado = (request.tipoVisita() == null || request.tipoVisita().isBlank())
-                ? "VISITA"
-                : request.tipoVisita().trim().toUpperCase();
-
-        if (!TIPOS_VALIDOS.contains(tipoNormalizado)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Tipo de visita inválido. Valores permitidos: VISITA, REPARTIDOR, PROVEEDOR"
-            );
-        }
-
+        String tipoNormalizado = normalizarTipo(request.tipoVisita(), "VISITA");
         Visitante visitante = resolverOGuardarVisitante(request);
         String codigoQr = generarCodigoQrUnico();
 
@@ -323,8 +491,8 @@ public class InvitacionService {
         Residente residente = residenteService.buscarPorCorreoUsuario(correoResidente);
         Invitacion invitacion = buscarEntidadPorId(invitacionId);
 
-        if (!invitacion.getResidente().getId().equals(residente.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes cancelar invitaciones de otro residente");
+        if (!invitacion.getUnidad().getId().equals(residente.getUnidad().getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No puedes cancelar invitaciones de otra unidad");
         }
 
         if (!"ACTIVA".equals(invitacion.getEstado()) && !"PENDIENTE_APROBACION".equals(invitacion.getEstado())) {
@@ -358,8 +526,8 @@ public class InvitacionService {
         return invitacion.getEstado();
     }
 
-    private String normalizarTipo(String tipoVisita) {
-        String tipo = (tipoVisita == null || tipoVisita.isBlank()) ? "VISITA" : tipoVisita.trim().toUpperCase();
+    private String normalizarTipo(String tipoVisita, String defecto) {
+        String tipo = (tipoVisita == null || tipoVisita.isBlank()) ? defecto : tipoVisita.trim().toUpperCase();
         if (!TIPOS_VALIDOS.contains(tipo)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

@@ -1,16 +1,15 @@
 package com.condominio.backend.controller;
 
+import com.condominio.backend.model.Residente;
 import com.condominio.backend.service.QrService;
 import com.condominio.backend.service.ResidenteService;
 import com.condominio.backend.service.ResidenteService.CrearResidenteRequest;
 import com.condominio.backend.service.ResidenteService.ResidenteResponse;
-import com.condominio.backend.model.Residente;
-import com.condominio.backend.service.QrService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,7 +32,7 @@ public class ResidenteController {
     public ResidenteController(
             ResidenteService residenteService,
             QrService qrService,
-            @Value("${app.public-base-url:http://localhost:8088}") String publicBaseUrl
+            @Value("${app.public-base-url:http://localhost:8080}") String publicBaseUrl
     ) {
         this.residenteService = residenteService;
         this.qrService = qrService;

@@ -2,7 +2,7 @@ import http from "k6/http";
 import { check, group, sleep } from "k6";
 import { Trend, Rate } from "k6/metrics";
 
-const BASE_URL = __ENV.BASE_URL || "http://localhost:8088";
+const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
 const PASSWORD = __ENV.SEED_PASSWORD;
 
 if (!PASSWORD) {
@@ -11,6 +11,7 @@ if (!PASSWORD) {
 
 const loginDuration = new Trend("login_duration_ms", true);
 const accesosDuration = new Trend("accesos_duration_ms", true);
+const paquetesDuration = new Trend("paquetes_duration_ms", true);
 const loginSuccessRate = new Rate("login_success_rate");
 
 const USERS = [
@@ -21,8 +22,6 @@ const USERS = [
   { correo: "residente2@condominio.local", rol: "RESIDENTE" },
   { correo: "residente3@condominio.local", rol: "RESIDENTE" },
   { correo: "residente4@condominio.local", rol: "RESIDENTE" },
-  { correo: "residente5@condominio.local", rol: "RESIDENTE" },
-  { correo: "residente6@condominio.local", rol: "RESIDENTE" },
   { correo: "admin2@condominio.local", rol: "ADMIN" },
 ];
 
@@ -36,6 +35,7 @@ export const options = {
     http_req_failed: ["rate<0.05"],
     login_duration_ms: ["p(95)<1200"],
     accesos_duration_ms: ["p(95)<400"],
+    paquetes_duration_ms: ["p(95)<400"],
     checks: ["rate>0.95"],
   },
 };
@@ -44,7 +44,7 @@ export default function () {
   const user = USERS[(__VU + __ITER) % USERS.length];
   let token = null;
 
-  group("Autenticacion JWT", () => {
+  group("Autenticación JWT", () => {
     const res = http.post(
       `${BASE_URL}/api/auth/login`,
       JSON.stringify({ correo: user.correo, password: PASSWORD }),
@@ -95,10 +95,23 @@ export default function () {
         });
       } else {
         check(res, {
-          "accesos 401/403 para RESIDENTE": (r) =>
-            r.status === 401 || r.status === 403,
+          "accesos 403 para RESIDENTE": (r) => r.status === 403,
         });
       }
+    });
+
+    group("Consulta /api/paquetes por rol", () => {
+      const endpoint = user.rol === "RESIDENTE" ? "/api/paquetes/mios" : "/api/paquetes";
+      const res = http.get(`${BASE_URL}${endpoint}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        tags: { endpoint: "paquetes" },
+      });
+      paquetesDuration.add(res.timings.duration);
+
+      check(res, {
+        "paquetes responde 200": (r) => r.status === 200,
+        "paquetes devuelve arreglo": (r) => Array.isArray(r.json()),
+      });
     });
   }
 

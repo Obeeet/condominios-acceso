@@ -1,0 +1,847 @@
+{
+  "info": {
+    "_postman_id": "a9b8c7d6-2222-4444-9999-condominios-col",
+    "name": "Condominios Control de Acceso - API & Cliente Tóxico",
+    "description": "Colección oficial del sistema de Control de Acceso en Condominios. Incluye flujo completo (Auth, Catálogos, Visitas QR, Repartidores, Paquetería, Reportes PDF) y batería de pruebas contra 'Cliente Tóxico'.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Autenticación",
+      "item": [
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Devuelve JWT', () => pm.expect(json.token).to.be.a('string').and.not.empty);",
+                  "pm.environment.set('tokenAdmin', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Guardia 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('tokenGuardia', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{guardiaEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Residente 1 (Unidad A-101)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('tokenResidente1', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{residente1Email}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "Login Residente 2 (Unidad A-102)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('tokenResidente2', json.token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{residente2Email}}\",\n  \"password\": \"{{demoPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Catálogos y Administración (ADMIN)",
+      "item": [
+        {
+          "name": "Listar Unidades",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "pm.test('Hay al menos 2 unidades', () => pm.expect(list.length).to.be.at.least(2));",
+                  "pm.environment.set('unidadId1', String(list[0].id));",
+                  "pm.environment.set('unidadId2', String(list[1].id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": "{{baseUrl}}/api/unidades"
+          }
+        },
+        {
+          "name": "Listar Usuarios (Staff + Residentes)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": "{{baseUrl}}/api/usuarios"
+          }
+        },
+        {
+          "name": "Listar Residentes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": "{{baseUrl}}/api/residentes"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Flujo Principal Visitas QR",
+      "item": [
+        {
+          "name": "Residente 1 crea invitación VISITA con QR",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const fmt = (d) => d.toISOString().slice(0, 19);",
+                  "const now = new Date();",
+                  "const start = new Date(now.getTime() - 60 * 1000);",
+                  "const end = new Date(now.getTime() + 4 * 3600 * 1000);",
+                  "pm.environment.set('fechaInicioValida', fmt(start));",
+                  "pm.environment.set('fechaFinValida', fmt(end));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('invitacionId', String(json.id));",
+                  "pm.environment.set('codigoQr', json.codigoQr);",
+                  "pm.environment.set('codigoQrUnidad1', json.codigoQr);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenResidente1}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreVisitante\": \"Carlos Visitante\",\n  \"correoVisitante\": \"visitante@condominio.local\",\n  \"telefonoVisitante\": \"5512345678\",\n  \"tipoVisita\": \"VISITA\",\n  \"vigenciaInicio\": \"{{fechaInicioValida}}\",\n  \"vigenciaFin\": \"{{fechaFinValida}}\",\n  \"motivo\": \"Reunión familiar\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitaciones"
+          }
+        },
+        {
+          "name": "Residente 1 obtiene imagen QR PNG",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Es PNG', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('image/png'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenResidente1}}" }],
+            "url": "{{baseUrl}}/api/invitaciones/{{invitacionId}}/qr"
+          }
+        },
+        {
+          "name": "Guardia valida QR y registra entrada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.environment.set('accesoId', String(json.id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoQr\": \"{{codigoQr}}\",\n  \"observaciones\": \"Ingreso validado en caseta principal\"\n}"
+            },
+            "url": "{{baseUrl}}/api/accesos/validar-qr"
+          }
+        },
+        {
+          "name": "Guardia registra salida",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuardia}}" }],
+            "url": "{{baseUrl}}/api/accesos/{{accesoId}}/salida"
+          }
+        },
+        {
+          "name": "Admin descarga Reporte PDF de Accesos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": "{{baseUrl}}/api/accesos/reporte.pdf?periodo=diario"
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Flujo Repartidores (Caseta + Autorización)",
+      "item": [
+        {
+          "name": "Guardia registra Repartidor sin aviso en caseta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Estado pendiente', () => pm.expect(json.estado).to.eql('PENDIENTE_APROBACION'));",
+                  "pm.environment.set('solicitudCasetaId', String(json.id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidadId\": {{unidadId1}},\n  \"nombreVisitante\": \"Juan Repartidor\",\n  \"empresaVisitante\": \"Mercado Libre\",\n  \"tipoVisita\": \"REPARTIDOR\",\n  \"motivo\": \"Entrega de paquete en puerta\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitaciones/solicitud-caseta"
+          }
+        },
+        {
+          "name": "Residente 1 aprueba solicitud de repartidor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Estado ACTIVA', () => pm.expect(json.estado).to.eql('ACTIVA'));",
+                  "pm.environment.set('codigoQrRepartidor', json.codigoQr);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenResidente1}}" }],
+            "url": "{{baseUrl}}/api/invitaciones/{{solicitudCasetaId}}/aprobar"
+          }
+        },
+        {
+          "name": "Guardia escanea QR aprobado del repartidor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.test('Acción ENTRADA', () => pm.expect(json.accion).to.eql('ENTRADA'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoQr\": \"{{codigoQrRepartidor}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/accesos/escanear"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Flujo Paquetería",
+      "item": [
+        {
+          "name": "Guardia registra paquete en caseta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const json = pm.response.json();",
+                  "pm.test('Estado EN_CASETA', () => pm.expect(json.estado).to.eql('EN_CASETA'));",
+                  "pm.environment.set('paqueteId', String(json.id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidadId\": {{unidadId1}},\n  \"empresa\": \"Amazon\",\n  \"descripcion\": \"Caja mediana sellada\",\n  \"codigoRastreo\": \"AMZ-987654321\",\n  \"destinatario\": \"Residente Demo 1\"\n}"
+            },
+            "url": "{{baseUrl}}/api/paquetes"
+          }
+        },
+        {
+          "name": "Residente 1 consulta sus paquetes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve arreglo', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenResidente1}}" }],
+            "url": "{{baseUrl}}/api/paquetes/mios"
+          }
+        },
+        {
+          "name": "Guardia marca paquete como ENTREGADO",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Estado ENTREGADO', () => pm.expect(pm.response.json().estado).to.eql('ENTREGADO'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recibidoPor\": \"Residente Demo 1\",\n  \"comprobanteEntrega\": \"INE terminación 4321\"\n}"
+            },
+            "url": "{{baseUrl}}/api/paquetes/{{paqueteId}}/entregar"
+          }
+        },
+        {
+          "name": "Admin descarga Reporte PDF de Paquetes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": "{{baseUrl}}/api/paquetes/reporte.pdf?periodo=diario"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Pruebas Cliente Tóxico",
+      "item": [
+        {
+          "name": "01. JWT manipulado o vencido -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 401 Unauthorized', () => pm.response.to.have.status(401));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer token.invalido.manipulado" }],
+            "url": "{{baseUrl}}/api/accesos"
+          }
+        },
+        {
+          "name": "02. Correo inválido en invitación -> 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const fmt = (d) => d.toISOString().slice(0, 19);",
+                  "const now = new Date();",
+                  "pm.environment.set('fechaInicioValida', fmt(now));",
+                  "pm.environment.set('fechaFinValida', fmt(new Date(now.getTime() + 3600000)));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenResidente1}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreVisitante\": \"Correo Malo\",\n  \"correoVisitante\": \"correo-invalido-sin-arroba\",\n  \"tipoVisita\": \"VISITA\",\n  \"vigenciaInicio\": \"{{fechaInicioValida}}\",\n  \"vigenciaFin\": \"{{fechaFinValida}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitaciones"
+          }
+        },
+        {
+          "name": "03. Visitante sin invitación (QR inexistente) -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoQr\": \"CONDO-NO-EXISTE-9999\"\n}"
+            },
+            "url": "{{baseUrl}}/api/accesos/validar-qr"
+          }
+        },
+        {
+          "name": "04. QR ya usado -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoQr\": \"{{codigoQr}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/accesos/validar-qr"
+          }
+        },
+        {
+          "name": "05. Crear invitación ya vencida -> 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const fmt = (d) => d.toISOString().slice(0, 19);",
+                  "const now = new Date();",
+                  "pm.environment.set('fechaPasada', fmt(new Date(now.getTime() - 3600000)));",
+                  "pm.environment.set('fechaInicioValida', fmt(new Date(now.getTime() - 7200000)));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenResidente1}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreVisitante\": \"Pase Vencido\",\n  \"tipoVisita\": \"VISITA\",\n  \"vigenciaInicio\": \"{{fechaInicioValida}}\",\n  \"vigenciaFin\": \"{{fechaPasada}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitaciones"
+          }
+        },
+        {
+          "name": "06. Crear repartidor con ventana futura y validar fuera de horario -> 400",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const fmt = (d) => d.toISOString().slice(0, 19);",
+                  "const now = new Date();",
+                  "pm.environment.set('fechaInicioFutura', fmt(new Date(now.getTime() + 4 * 3600000)));",
+                  "pm.environment.set('fechaFinFutura', fmt(new Date(now.getTime() + 6 * 3600000)));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "pm.environment.set('codigoQrFuturo', pm.response.json().codigoQr);",
+                  "pm.environment.set('invitacionFuturaId', String(pm.response.json().id));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenResidente1}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombreVisitante\": \"Repartidor Temprano\",\n  \"empresaVisitante\": \"DHL\",\n  \"tipoVisita\": \"REPARTIDOR\",\n  \"vigenciaInicio\": \"{{fechaInicioFutura}}\",\n  \"vigenciaFin\": \"{{fechaFinFutura}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/invitaciones"
+          }
+        },
+        {
+          "name": "06b. Validar repartidor antes de su ventana autorizada -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoQr\": \"{{codigoQrFuturo}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/accesos/validar-qr"
+          }
+        },
+        {
+          "name": "07. QR de otra unidad (unidadIdEsperada distinta) -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoQr\": \"{{codigoQrFuturo}}\",\n  \"unidadIdEsperada\": {{unidadId2}}\n}"
+            },
+            "url": "{{baseUrl}}/api/accesos/validar-qr"
+          }
+        },
+        {
+          "name": "08. Residente 2 intenta ver QR de Residente 1 -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenResidente2}}" }],
+            "url": "{{baseUrl}}/api/invitaciones/{{invitacionId}}/qr"
+          }
+        },
+        {
+          "name": "09. Residente 2 intenta cancelar invitación de Residente 1 -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenResidente2}}" }],
+            "url": "{{baseUrl}}/api/invitaciones/{{invitacionFuturaId}}/cancelar"
+          }
+        },
+        {
+          "name": "10. Paquete para unidad inexistente -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"unidadId\": 999999,\n  \"empresa\": \"FedEx\",\n  \"descripcion\": \"Caja fantasma\"\n}"
+            },
+            "url": "{{baseUrl}}/api/paquetes"
+          }
+        },
+        {
+          "name": "11. Entregar paquete ya entregado -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 409 Conflict', () => pm.response.to.have.status(409));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recibidoPor\": \"Intento duplicado\"\n}"
+            },
+            "url": "{{baseUrl}}/api/paquetes/{{paqueteId}}/entregar"
+          }
+        },
+        {
+          "name": "12. Residente 2 intenta ver paquetes de Unidad 1 -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 403 Forbidden', () => pm.response.to.have.status(403));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenResidente2}}" }],
+            "url": "{{baseUrl}}/api/paquetes/unidad/{{unidadId1}}"
+          }
+        },
+        {
+          "name": "13. Subir evidencia sin archivo válido (campo vacío) -> 400/413",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Rechaza archivo faltante o inválido sin 500', () => pm.expect(pm.response.code).to.be.oneOf([400, 413]));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenGuardia}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "url": "{{baseUrl}}/api/accesos/{{accesoId}}/evidencia"
+          }
+        }
+      ]
+    }
+  ]
+}
