@@ -32,14 +32,15 @@ spring:
     properties:
       mail:
         smtp:
-          auth: true
+          auth: ${MAIL_SMTP_AUTH:true}
           starttls:
-            enable: true
+            enable: ${MAIL_SMTP_STARTTLS:true}
 
 app:
   public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
   visitas:
     vigencia-horas: ${VISITA_VIGENCIA_HORAS:12}
+    max-pendientes: ${VISITA_MAX_PENDIENTES:5}
   residente-qr:
     vigencia-dias: ${RESIDENTE_QR_VIGENCIA_DIAS:30}
   cors:

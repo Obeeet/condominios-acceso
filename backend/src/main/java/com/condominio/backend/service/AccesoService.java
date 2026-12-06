@@ -363,7 +363,11 @@ public class AccesoService {
 
         registro.setGuardiaSalida(guardia);
         registro.setFechaSalida(LocalDateTime.now());
-        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+        RegistroAcceso guardado = registroAccesoRepository.save(registro);
+        if (guardado.getResidente() == null) {
+            notificarSalidaDeUnidad(guardado);
+        }
+        return RegistroAccesoResponse.fromEntity(guardado);
     }
 
     @Transactional(readOnly = true)
@@ -412,6 +416,17 @@ public class AccesoService {
                 registro.getTipoVisita(),
                 registro.getMetodoAcceso(),
                 registro.getFechaEntrada()
+        );
+    }
+
+    private void notificarSalidaDeUnidad(RegistroAcceso registro) {
+        List<String> correos = residenteService.obtenerCorreosActivosPorUnidad(registro.getUnidad().getId());
+        notificacionCorreoService.notificarSalidaVisita(
+                correos,
+                registro.getUnidad().getCodigo(),
+                registro.getNombreVisitante(),
+                registro.getTipoVisita(),
+                registro.getFechaSalida()
         );
     }
 

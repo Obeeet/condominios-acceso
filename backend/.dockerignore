@@ -1,9 +1,0 @@
-target/
-uploads/
-.idea/
-*.iml
-.DS_Store
-.env
-.env.*
-logs/
-*.log

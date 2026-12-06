@@ -15,4 +15,6 @@ public interface InvitacionRepository extends JpaRepository<Invitacion, Long> {
     List<Invitacion> findByResidenteIdOrderByCreadoEnDesc(Long residenteId);
 
     List<Invitacion> findByUnidadIdAndEstadoOrderByCreadoEnDesc(Long unidadId, String estado);
+
+    long countByResidenteIdAndEstado(Long residenteId, String estado);
 }

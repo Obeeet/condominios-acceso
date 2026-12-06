@@ -113,6 +113,7 @@ public class SecurityConfig {
                                 "/login",
                                 "/dashboard",
                                 "/visita",
+                                "/verificar-correo",
                                 "/api/publico/**",
                                 "/css/**",
                                 "/js/**",

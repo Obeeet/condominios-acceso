@@ -205,6 +205,58 @@ public class NotificacionCorreoService {
         }
     }
 
+    public void notificarSalidaVisita(
+            List<String> correosResidentes,
+            String codigoUnidad,
+            String nombreVisitante,
+            String tipoVisita,
+            LocalDateTime fechaSalida
+    ) {
+        if (correosResidentes == null || correosResidentes.isEmpty()) {
+            return;
+        }
+
+        String fechaFmt = (fechaSalida != null ? fechaSalida : LocalDateTime.now()).format(FORMATO);
+        // Sin saltos de línea en el asunto: el nombre lo escribe el visitante.
+        String nombreAsunto = nombreVisitante == null ? "" : nombreVisitante.replaceAll("[\\r\\n]+", " ").trim();
+
+        for (String correo : correosResidentes) {
+            if (esCorreoOmitible(correo, "aviso de salida de unidad " + codigoUnidad)) {
+                continue;
+            }
+            if (!mailEnabled) {
+                log.info(
+                        "[MAIL DESHABILITADO] Aviso de salida para {} (Unidad {}): {} [{}] a las {}",
+                        correo, codigoUnidad, nombreVisitante, tipoVisita, fechaFmt
+                );
+                continue;
+            }
+
+            String html = """
+                    <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #0f172a;">
+                      <h2>Aviso de salida - Unidad %s</h2>
+                      <p><strong>%s</strong> acaba de salir del condominio.</p>
+                      <ul>
+                        <li><strong>Tipo:</strong> %s</li>
+                        <li><strong>Fecha y hora de salida:</strong> %s</li>
+                      </ul>
+                    </div>
+                    """.formatted(
+                    escapeHtml(codigoUnidad),
+                    escapeHtml(nombreVisitante),
+                    escapeHtml(tipoVisita),
+                    fechaFmt
+            );
+
+            enviarHtmlSimple(
+                    correo,
+                    "Aviso de salida: " + nombreAsunto + " - Unidad " + codigoUnidad,
+                    html,
+                    "aviso de salida"
+            );
+        }
+    }
+
     public void notificarPaqueteEnCaseta(
             List<String> correosResidentes,
             String codigoUnidad,

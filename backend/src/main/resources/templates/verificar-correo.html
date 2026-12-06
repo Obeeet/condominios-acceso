@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- El enlace lleva un secreto: que no viaje a otros sitios en la cabecera Referer -->
+    <meta name="referrer" content="no-referrer" />
+    <title>Verificar correo | Control de Acceso Condominios</title>
+    <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body>
+<main class="login-wrapper">
+    <section class="login-card" aria-labelledby="verificar-title">
+        <div class="login-header">
+            <span class="badge">Condominios Acceso</span>
+            <h1 id="verificar-title">Verificar correo</h1>
+            <p id="subtitulo">Confirma que este correo es tuyo para poder iniciar sesión.</p>
+        </div>
+
+        <div id="error-box" class="alert error" role="alert" hidden></div>
+        <div id="ok-box" class="alert ok" role="status" hidden></div>
+
+        <button id="confirm-btn" type="button" class="btn-primary" hidden>Verificar mi correo</button>
+
+        <p id="volver" class="aux-link" hidden><a href="/login">Ir a iniciar sesión</a></p>
+    </section>
+</main>
+
+<script src="/js/verificar-correo.js" defer></script>
+</body>
+</html>

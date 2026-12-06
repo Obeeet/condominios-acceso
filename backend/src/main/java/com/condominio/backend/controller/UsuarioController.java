@@ -65,6 +65,19 @@ public class UsuarioController {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.crearStaff(request));
     }
 
+    @PostMapping("/{id}/reenviar-verificacion")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, String>> reenviarVerificacion(@PathVariable Long id) {
+        usuarioService.reenviarVerificacion(id);
+        return ResponseEntity.accepted().body(Map.of("message", "Enlace de verificación enviado"));
+    }
+
+    @PatchMapping("/{id}/verificar-correo")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UsuarioResponse> verificarCorreoManualmente(@PathVariable Long id) {
+        return ResponseEntity.ok(usuarioService.verificarCorreoManualmente(id));
+    }
+
     @PatchMapping("/{id}/estado")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<UsuarioResponse> cambiarEstado(

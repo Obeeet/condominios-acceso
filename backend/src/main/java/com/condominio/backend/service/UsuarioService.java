@@ -25,10 +25,16 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final VerificacionCorreoService verificacionCorreoService;
 
-    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(
+            UsuarioRepository usuarioRepository,
+            PasswordEncoder passwordEncoder,
+            VerificacionCorreoService verificacionCorreoService
+    ) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.verificacionCorreoService = verificacionCorreoService;
     }
 
     public record CrearUsuarioStaffRequest(
@@ -60,6 +66,7 @@ public class UsuarioService {
             String correo,
             String rol,
             Boolean activo,
+            Boolean correoVerificado,
             LocalDateTime creadoEn
     ) {
         public static UsuarioResponse fromEntity(Usuario u) {
@@ -69,6 +76,7 @@ public class UsuarioService {
                     u.getCorreo(),
                     u.getRol(),
                     u.getActivo(),
+                    u.getCorreoVerificado(),
                     u.getCreadoEn()
             );
         }
@@ -111,7 +119,19 @@ public class UsuarioService {
                 .activo(true)
                 .build();
 
-        return UsuarioResponse.fromEntity(usuarioRepository.save(nuevo));
+        Usuario guardado = usuarioRepository.save(nuevo);
+        verificacionCorreoService.enviarVerificacion(guardado);
+        return UsuarioResponse.fromEntity(guardado);
+    }
+
+    @Transactional
+    public void reenviarVerificacion(Long id) {
+        verificacionCorreoService.reenviarComoAdmin(id);
+    }
+
+    @Transactional
+    public UsuarioResponse verificarCorreoManualmente(Long id) {
+        return UsuarioResponse.fromEntity(verificacionCorreoService.verificarManualmente(id));
     }
 
     @Transactional
