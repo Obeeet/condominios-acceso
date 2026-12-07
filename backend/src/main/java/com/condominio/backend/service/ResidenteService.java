@@ -28,19 +28,22 @@ public class ResidenteService {
     private final UnidadService unidadService;
     private final PasswordEncoder passwordEncoder;
     private final long vigenciaQrDias;
+    private final VerificacionCorreoService verificacionCorreoService;
 
     public ResidenteService(
             ResidenteRepository residenteRepository,
             UsuarioRepository usuarioRepository,
             UnidadService unidadService,
             PasswordEncoder passwordEncoder,
-            @Value("${app.residente-qr.vigencia-dias:30}") long vigenciaQrDias
+            @Value("${app.residente-qr.vigencia-dias:30}") long vigenciaQrDias,
+            VerificacionCorreoService verificacionCorreoService
     ) {
         this.residenteRepository = residenteRepository;
         this.usuarioRepository = usuarioRepository;
         this.unidadService = unidadService;
         this.passwordEncoder = passwordEncoder;
         this.vigenciaQrDias = vigenciaQrDias;
+        this.verificacionCorreoService = verificacionCorreoService;
     }
 
     public record CrearResidenteRequest(
@@ -186,6 +189,7 @@ public class ResidenteService {
                 .activo(true)
                 .build();
         Usuario usuarioGuardado = usuarioRepository.save(usuario);
+        verificacionCorreoService.enviarVerificacion(usuarioGuardado);
 
         Residente residente = Residente.builder()
                 .usuario(usuarioGuardado)

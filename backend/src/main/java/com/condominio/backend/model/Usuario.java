@@ -50,6 +50,13 @@ public class Usuario {
     @Column(name = "foto_perfil_archivo", length = 255)
     private String fotoPerfilArchivo;
 
+    @Column(name = "correo_verificado", nullable = false)
+    @Builder.Default
+    private Boolean correoVerificado = false;
+
+    @Column(name = "correo_verificado_en")
+    private LocalDateTime correoVerificadoEn;
+
     @PrePersist
     protected void onCreate() {
         if (this.creadoEn == null) {
@@ -57,6 +64,9 @@ public class Usuario {
         }
         if (this.activo == null) {
             this.activo = true;
+        }
+        if (this.correoVerificado == null) {
+            this.correoVerificado = false;
         }
     }
 }

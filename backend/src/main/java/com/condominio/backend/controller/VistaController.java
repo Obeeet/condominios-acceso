@@ -21,6 +21,11 @@ public class VistaController {
         return "visita";
     }
 
+    @GetMapping("/verificar-correo")
+    public String verificarCorreo() {
+        return "verificar-correo";
+    }
+
     @GetMapping("/dashboard")
     public String dashboard() {
         return "dashboard";

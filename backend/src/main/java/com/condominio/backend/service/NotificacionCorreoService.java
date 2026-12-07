@@ -23,6 +23,7 @@ public class NotificacionCorreoService {
 
     private final JavaMailSender mailSender;
     private final QrService qrService;
+    private final BrevoEmailClient brevoEmailClient;
     private final boolean mailEnabled;
     private final String fromAddress;
     private final String publicBaseUrl;
@@ -30,12 +31,14 @@ public class NotificacionCorreoService {
     public NotificacionCorreoService(
             JavaMailSender mailSender,
             QrService qrService,
+            BrevoEmailClient brevoEmailClient,
             @Value("${app.mail.enabled:false}") boolean mailEnabled,
             @Value("${app.mail.from:no-reply@condominios.local}") String fromAddress,
             @Value("${app.public-base-url:http://localhost:8080}") String publicBaseUrl
     ) {
         this.mailSender = mailSender;
         this.qrService = qrService;
+        this.brevoEmailClient = brevoEmailClient;
         this.mailEnabled = mailEnabled;
         this.fromAddress = fromAddress;
         this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
@@ -61,32 +64,30 @@ public class NotificacionCorreoService {
 
         try {
             byte[] qrPng = qrService.generarPngBytes(invitacion.getCodigoQr(), 320, 320);
+            String asunto = "Tu pase de acceso QR - Unidad " + invitacion.getUnidad().getCodigo();
+
+            if (brevoEmailClient.estaConfigurado()) {
+                String qrPublicUrl = publicBaseUrl + "/api/publico/visitas/" + invitacion.getCodigoQr() + "/qr";
+                String htmlBrevo = construirHtmlInvitacion(invitacion, qrPublicUrl);
+                brevoEmailClient.enviar(
+                        fromAddress,
+                        destinatario.trim(),
+                        asunto,
+                        htmlBrevo,
+                        "pase-qr.png",
+                        qrPng,
+                        "invitación QR " + invitacion.getCodigoQr()
+                );
+                return;
+            }
 
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(fromAddress);
             helper.setTo(destinatario.trim());
-            helper.setSubject("Tu pase de acceso QR - Unidad " + invitacion.getUnidad().getCodigo());
+            helper.setSubject(asunto);
 
-            String html = """
-                    <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #0f172a;">
-                      <h2>Acceso autorizado - Unidad %s</h2>
-                      <p>Hola <strong>%s</strong>, <strong>%s</strong> te ha generado una invitación de tipo <strong>%s</strong>.</p>
-                      <p><strong>Código QR:</strong> %s</p>
-                      <p><strong>Vigencia:</strong> %s a %s</p>
-                      <p>Presenta este código QR en caseta al ingresar.</p>
-                      <img src="cid:qrImage" alt="Código QR de acceso" style="width:220px;height:220px;" />
-                    </div>
-                    """.formatted(
-                    escapeHtml(invitacion.getUnidad().getCodigo()),
-                    escapeHtml(invitacion.getNombreVisitante()),
-                    escapeHtml(invitacion.getResidente().getUsuario().getNombre()),
-                    escapeHtml(invitacion.getTipoVisita()),
-                    escapeHtml(invitacion.getCodigoQr()),
-                    invitacion.getVigenciaInicio().format(FORMATO),
-                    invitacion.getVigenciaFin().format(FORMATO)
-            );
-
+            String html = construirHtmlInvitacion(invitacion, "cid:qrImage");
             helper.setText(html, true);
             helper.addInline("qrImage", new ByteArrayResource(qrPng), "image/png");
 
@@ -95,6 +96,28 @@ public class NotificacionCorreoService {
         } catch (Exception ex) {
             log.error("No se pudo enviar el correo de invitación {}: {}", invitacion.getCodigoQr(), ex.getMessage());
         }
+    }
+
+    private String construirHtmlInvitacion(Invitacion invitacion, String imgSrc) {
+        return """
+                <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #0f172a;">
+                  <h2>Acceso autorizado - Unidad %s</h2>
+                  <p>Hola <strong>%s</strong>, <strong>%s</strong> te ha generado una invitación de tipo <strong>%s</strong>.</p>
+                  <p><strong>Código QR:</strong> %s</p>
+                  <p><strong>Vigencia:</strong> %s a %s</p>
+                  <p>Presenta este código QR en caseta al ingresar (también lo encuentras adjunto en este correo).</p>
+                  <img src="%s" alt="Código QR de acceso" style="width:220px;height:220px;" />
+                </div>
+                """.formatted(
+                escapeHtml(invitacion.getUnidad().getCodigo()),
+                escapeHtml(invitacion.getNombreVisitante()),
+                escapeHtml(invitacion.getResidente().getUsuario().getNombre()),
+                escapeHtml(invitacion.getTipoVisita()),
+                escapeHtml(invitacion.getCodigoQr()),
+                invitacion.getVigenciaInicio().format(FORMATO),
+                invitacion.getVigenciaFin().format(FORMATO),
+                escapeHtml(imgSrc)
+        );
     }
 
     public void notificarSolicitudPendienteResidente(
@@ -205,6 +228,58 @@ public class NotificacionCorreoService {
         }
     }
 
+    public void notificarSalidaVisita(
+            List<String> correosResidentes,
+            String codigoUnidad,
+            String nombreVisitante,
+            String tipoVisita,
+            LocalDateTime fechaSalida
+    ) {
+        if (correosResidentes == null || correosResidentes.isEmpty()) {
+            return;
+        }
+
+        String fechaFmt = (fechaSalida != null ? fechaSalida : LocalDateTime.now()).format(FORMATO);
+        // Sin saltos de línea en el asunto: el nombre lo escribe el visitante.
+        String nombreAsunto = nombreVisitante == null ? "" : nombreVisitante.replaceAll("[\\r\\n]+", " ").trim();
+
+        for (String correo : correosResidentes) {
+            if (esCorreoOmitible(correo, "aviso de salida de unidad " + codigoUnidad)) {
+                continue;
+            }
+            if (!mailEnabled) {
+                log.info(
+                        "[MAIL DESHABILITADO] Aviso de salida para {} (Unidad {}): {} [{}] a las {}",
+                        correo, codigoUnidad, nombreVisitante, tipoVisita, fechaFmt
+                );
+                continue;
+            }
+
+            String html = """
+                    <div style="font-family: Arial, sans-serif; line-height: 1.5; color: #0f172a;">
+                      <h2>Aviso de salida - Unidad %s</h2>
+                      <p><strong>%s</strong> acaba de salir del condominio.</p>
+                      <ul>
+                        <li><strong>Tipo:</strong> %s</li>
+                        <li><strong>Fecha y hora de salida:</strong> %s</li>
+                      </ul>
+                    </div>
+                    """.formatted(
+                    escapeHtml(codigoUnidad),
+                    escapeHtml(nombreVisitante),
+                    escapeHtml(tipoVisita),
+                    fechaFmt
+            );
+
+            enviarHtmlSimple(
+                    correo,
+                    "Aviso de salida: " + nombreAsunto + " - Unidad " + codigoUnidad,
+                    html,
+                    "aviso de salida"
+            );
+        }
+    }
+
     public void notificarPaqueteEnCaseta(
             List<String> correosResidentes,
             String codigoUnidad,
@@ -261,6 +336,10 @@ public class NotificacionCorreoService {
     }
 
     private void enviarHtmlSimple(String destinatario, String asunto, String html, String contexto) {
+        if (brevoEmailClient.estaConfigurado()) {
+            brevoEmailClient.enviar(fromAddress, destinatario.trim(), asunto, html, null, null, contexto);
+            return;
+        }
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");

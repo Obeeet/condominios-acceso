@@ -41,6 +41,7 @@ public class InvitacionService {
     private final AlmacenamientoEvidenciaService almacenamientoEvidenciaService;
     private final NotificacionCorreoService notificacionCorreoService;
     private final long vigenciaHorasAutoRegistro;
+    private final long maxSolicitudesPendientes;
 
     public InvitacionService(
             InvitacionRepository invitacionRepository,
@@ -49,7 +50,8 @@ public class InvitacionService {
             UnidadService unidadService,
             AlmacenamientoEvidenciaService almacenamientoEvidenciaService,
             NotificacionCorreoService notificacionCorreoService,
-            @Value("${app.visitas.vigencia-horas:12}") long vigenciaHorasAutoRegistro
+            @Value("${app.visitas.vigencia-horas:12}") long vigenciaHorasAutoRegistro,
+            @Value("${app.visitas.max-pendientes:5}") long maxSolicitudesPendientes
     ) {
         this.invitacionRepository = invitacionRepository;
         this.visitanteRepository = visitanteRepository;
@@ -58,6 +60,7 @@ public class InvitacionService {
         this.almacenamientoEvidenciaService = almacenamientoEvidenciaService;
         this.notificacionCorreoService = notificacionCorreoService;
         this.vigenciaHorasAutoRegistro = vigenciaHorasAutoRegistro;
+        this.maxSolicitudesPendientes = maxSolicitudesPendientes;
     }
 
     public record CrearInvitacionRequest(
@@ -210,6 +213,15 @@ public class InvitacionService {
     public VisitaPublicaResponse autoRegistrarVisita(AutoRegistroVisitaRequest request) {
         Residente residente = buscarResidenteActivoPorCodigo(request.codigoResidente());
         String tipo = normalizarTipo(request.tipoVisita(), "VISITA");
+
+        // Endpoint público que envía correo al residente: se limita para que nadie lo inunde.
+        if (invitacionRepository.countByResidenteIdAndEstado(residente.getId(), "PENDIENTE_APROBACION")
+                >= maxSolicitudesPendientes) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Este residente tiene demasiadas solicitudes pendientes. Avisa en caseta o inténtalo más tarde"
+            );
+        }
 
         LocalDateTime ahora = LocalDateTime.now();
         LocalDateTime fin = ahora.plusHours(vigenciaHorasAutoRegistro);

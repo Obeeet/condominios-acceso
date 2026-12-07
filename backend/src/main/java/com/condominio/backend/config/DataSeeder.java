@@ -43,6 +43,8 @@ public class DataSeeder {
                         .passwordHash(passwordEncoder.encode(adminPassword))
                         .rol("ADMIN")
                         .activo(true)
+                        .correoVerificado(true)
+                        .correoVerificadoEn(LocalDateTime.now())
                         .build();
                 usuarioRepository.save(admin);
                 log.info("Usuario ADMIN inicial creado con Argon2 para: {}", normalizedEmail);
@@ -95,6 +97,8 @@ public class DataSeeder {
                 .passwordHash(encoder.encode(rawPassword))
                 .rol(rol)
                 .activo(true)
+                .correoVerificado(true) // cuentas demo: sus correos .local no reciben mensajes
+                .correoVerificadoEn(LocalDateTime.now())
                 .build()));
     }
 

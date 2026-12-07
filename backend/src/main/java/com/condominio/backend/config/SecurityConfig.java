@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 @Configuration
 @EnableMethodSecurity
@@ -31,13 +32,16 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final String allowedOrigins;
+    private final String publicBaseUrl;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter,
-            @Value("${app.cors.allowed-origins:http://localhost:5173}") String allowedOrigins
+            @Value("${app.cors.allowed-origins:http://localhost:5173}") String allowedOrigins,
+            @Value("${app.public-base-url:http://localhost:8080}") String publicBaseUrl
     ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.allowedOrigins = allowedOrigins;
+        this.publicBaseUrl = publicBaseUrl;
     }
 
     @Bean
@@ -73,9 +77,14 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+        String baseOrigin = publicBaseUrl == null ? "" : publicBaseUrl.trim().replaceAll("/+$", "");
+        List<String> origins = Stream.concat(
+                        Arrays.stream(allowedOrigins.split(",")),
+                        Stream.of(baseOrigin)
+                )
                 .map(String::trim)
-                .filter(s -> !s.isEmpty())
+                .filter(s -> s.startsWith("http://") || s.startsWith("https://"))
+                .distinct()
                 .toList();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
@@ -113,6 +122,7 @@ public class SecurityConfig {
                                 "/login",
                                 "/dashboard",
                                 "/visita",
+                                "/verificar-correo",
                                 "/api/publico/**",
                                 "/css/**",
                                 "/js/**",

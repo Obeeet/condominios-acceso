@@ -17,5 +17,14 @@ services:
       timeout: 5s
       retries: 10
 
+  # Bandeja de correo local para desarrollo: SMTP en 1025, interfaz web en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: condominios-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
 volumes:
   postgres_data:

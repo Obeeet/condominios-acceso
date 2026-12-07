@@ -276,7 +276,11 @@ public class AccesoService {
         String texto = contenido.trim();
         Matcher matcher = PARAM_RESIDENTE.matcher(texto);
         if (matcher.find()) {
-            return URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
+            try {
+                return URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato de código QR inválido");
+            }
         }
         return texto;
     }
@@ -363,7 +367,11 @@ public class AccesoService {
 
         registro.setGuardiaSalida(guardia);
         registro.setFechaSalida(LocalDateTime.now());
-        return RegistroAccesoResponse.fromEntity(registroAccesoRepository.save(registro));
+        RegistroAcceso guardado = registroAccesoRepository.save(registro);
+        if (guardado.getResidente() == null) {
+            notificarSalidaDeUnidad(guardado);
+        }
+        return RegistroAccesoResponse.fromEntity(guardado);
     }
 
     @Transactional(readOnly = true)
@@ -412,6 +420,17 @@ public class AccesoService {
                 registro.getTipoVisita(),
                 registro.getMetodoAcceso(),
                 registro.getFechaEntrada()
+        );
+    }
+
+    private void notificarSalidaDeUnidad(RegistroAcceso registro) {
+        List<String> correos = residenteService.obtenerCorreosActivosPorUnidad(registro.getUnidad().getId());
+        notificacionCorreoService.notificarSalidaVisita(
+                correos,
+                registro.getUnidad().getCodigo(),
+                registro.getNombreVisitante(),
+                registro.getTipoVisita(),
+                registro.getFechaSalida()
         );
     }
 

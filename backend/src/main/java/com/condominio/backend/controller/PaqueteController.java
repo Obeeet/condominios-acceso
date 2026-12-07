@@ -24,7 +24,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/paquetes")
@@ -129,8 +128,9 @@ public class PaqueteController {
     public ResponseEntity<byte[]> descargarReportePdf(
             @RequestParam(name = "periodo", defaultValue = "diario") String periodo
     ) {
-        byte[] pdfBytes = reportePaquetePdfService.generarPdf(periodo);
-        String filename = "reporte-paquetes-" + periodo.toLowerCase(Locale.ROOT) + ".pdf";
+        String periodoSanitizado = reportePaquetePdfService.resolverRango(periodo).periodo();
+        byte[] pdfBytes = reportePaquetePdfService.generarPdf(periodoSanitizado);
+        String filename = "reporte-paquetes-" + periodoSanitizado + ".pdf";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
