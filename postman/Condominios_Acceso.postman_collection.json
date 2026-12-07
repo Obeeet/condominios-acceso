@@ -840,6 +840,51 @@
             },
             "url": "{{baseUrl}}/api/accesos/{{accesoId}}/evidencia"
           }
+        },
+        {
+          "name": "14. Escaneo con URL QR malformada (?r=%ZZ) -> 400 (sin 500)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{tokenGuardia}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoQr\": \"http://localhost:8080/visita?r=%ZZ\"\n}"
+            },
+            "url": "{{baseUrl}}/api/accesos/escanear"
+          }
+        },
+        {
+          "name": "15. Reporte PDF con parametro periodo extraño -> 200 PDF sanitizado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Content-Type PDF', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf'));",
+                  "pm.test('Filename sanitizado a diario', () => pm.expect(pm.response.headers.get('Content-Disposition')).to.include('reporte-accesos-diario.pdf'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{tokenAdmin}}" }],
+            "url": "{{baseUrl}}/api/accesos/reporte.pdf?periodo=invalido_toxico"
+          }
         }
       ]
     }

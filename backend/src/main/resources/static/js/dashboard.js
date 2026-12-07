@@ -820,11 +820,89 @@ async function loadDashboard() {
 
 /* ---------- Administración (solo ADMIN) ---------- */
 
+async function loadUsuariosAdmin() {
+  const body = $("adm-users-body");
+  const msg = $("adm-users-msg");
+  if (!body || !msg) return;
+
+  try {
+    const usuarios = await apiJson("/api/usuarios");
+    body.replaceChildren();
+    const pendientes = usuarios.filter((u) => !u.correoVerificado).length;
+    msg.textContent = pendientes
+      ? `${usuarios.length} usuario(s) registrado(s) · ${pendientes} pendiente(s) de verificar correo.`
+      : `${usuarios.length} usuario(s) registrado(s).`;
+
+    usuarios.forEach((u) => {
+      const acciones = document.createElement("div");
+      acciones.className = "row-actions";
+
+      if (!u.correoVerificado) {
+        acciones.append(
+          button("Verificar manual", "btn-primary btn-sm", async () => {
+            try {
+              await api(`/api/usuarios/${u.id}/verificar-correo`, { method: "PATCH" });
+              await loadUsuariosAdmin();
+            } catch (err) {
+              alert(err.message);
+            }
+          }),
+          button("Reenviar enlace", "btn-outline btn-sm", async () => {
+            try {
+              const res = await apiJson(`/api/usuarios/${u.id}/reenviar-verificacion`, { method: "POST" });
+              msg.textContent = res.message || `Enlace de verificación reenviado a ${u.correo}.`;
+            } catch (err) {
+              alert(err.message);
+            }
+          })
+        );
+      }
+
+      const esAdminActual =
+        u.id === savedUser?.usuarioId ||
+        String(u.correo || "").toLowerCase() === String(savedUser?.correo || "").toLowerCase();
+
+      if (!esAdminActual) {
+        acciones.append(
+          button(u.activo ? "Desactivar" : "Activar", u.activo ? "btn-danger" : "btn-outline btn-sm", async () => {
+            try {
+              await api(`/api/usuarios/${u.id}/estado`, {
+                method: "PATCH",
+                body: JSON.stringify({ activo: !u.activo }),
+              });
+              await Promise.all([loadUsuariosAdmin(), loadDashboard()]);
+            } catch (err) {
+              alert(err.message);
+            }
+          })
+        );
+      }
+
+      const tr = document.createElement("tr");
+      tr.append(
+        cell(u.id),
+        cell(u.nombre),
+        cell(u.correo),
+        cell(u.rol),
+        cell(u.correoVerificado ? pill("Verificado", "activa") : pill("Pendiente", "pendiente")),
+        cell(u.activo ? pill("Activo", "activa") : pill("Inactivo", "cancelada")),
+        cell(acciones)
+      );
+      body.appendChild(tr);
+    });
+  } catch (err) {
+    msg.textContent = err.message;
+  }
+}
+
 function initAdminForms() {
   show("admin-panel");
   show("btnDescargarReportePaquetesPdf");
 
-  $("admin-reload-btn")?.addEventListener("click", loadDashboard);
+  $("admin-reload-btn")?.addEventListener("click", () => {
+    loadDashboard();
+    loadUsuariosAdmin();
+  });
 
   $("admin-unidad-form")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -863,8 +941,8 @@ function initAdminForms() {
         }),
       });
       $("admin-residente-form").reset();
-      msg.textContent = `Residente ${creado.nombre} (${creado.codigoUnidad}) creado.`;
-      await loadDashboard();
+      msg.textContent = `Residente ${creado.nombre} (${creado.codigoUnidad}) creado. Puede verificar por correo o desde la tabla inferior.`;
+      await Promise.all([loadDashboard(), loadUsuariosAdmin()]);
     } catch (err) {
       msg.textContent = err.message;
     }
@@ -885,7 +963,8 @@ function initAdminForms() {
         }),
       });
       $("admin-staff-form").reset();
-      msg.textContent = `Usuario ${creado.correo} (${creado.rol}) creado.`;
+      msg.textContent = `Usuario ${creado.correo} (${creado.rol}) creado. Puede verificar por correo o desde la tabla inferior.`;
+      await Promise.all([loadUsuariosAdmin(), loadDashboard()]);
     } catch (err) {
       msg.textContent = err.message;
     }
@@ -907,6 +986,8 @@ function initAdminForms() {
       alert(`No se pudo generar el PDF de paquetes: ${err.message}`);
     }
   });
+
+  loadUsuariosAdmin();
 }
 
 /* ---------- Escáner de QR ---------- */

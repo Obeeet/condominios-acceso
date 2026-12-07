@@ -27,7 +27,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/accesos")
@@ -46,8 +45,9 @@ public class AccesoController {
     public ResponseEntity<byte[]> descargarReportePdf(
             @RequestParam(name = "periodo", defaultValue = "diario") String periodo
     ) {
-        byte[] pdfBytes = reporteAccesoPdfService.generarPdf(periodo);
-        String filename = "reporte-accesos-" + periodo.toLowerCase(Locale.ROOT) + ".pdf";
+        String periodoSanitizado = reporteAccesoPdfService.resolverRango(periodo).periodo();
+        byte[] pdfBytes = reporteAccesoPdfService.generarPdf(periodoSanitizado);
+        String filename = "reporte-accesos-" + periodoSanitizado + ".pdf";
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_PDF_VALUE)

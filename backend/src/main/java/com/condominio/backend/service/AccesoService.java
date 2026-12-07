@@ -276,7 +276,11 @@ public class AccesoService {
         String texto = contenido.trim();
         Matcher matcher = PARAM_RESIDENTE.matcher(texto);
         if (matcher.find()) {
-            return URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
+            try {
+                return URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Formato de código QR inválido");
+            }
         }
         return texto;
     }

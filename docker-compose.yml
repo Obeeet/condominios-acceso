@@ -17,6 +17,15 @@ services:
       timeout: 5s
       retries: 10
 
+  # Bandeja de correo local por defecto: interfaz web en http://localhost:8025 (si configuras Gmail en .env se usa Gmail)
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: condominios-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_WEB_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+
   backend:
     build:
       context: ./backend
@@ -26,6 +35,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     ports:
       - "${SERVER_PORT:-8080}:8080"
     environment:
@@ -43,12 +54,17 @@ services:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-AdminCondo2026!}
       SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-DemoCondo2026!}
-      MAIL_ENABLED: ${MAIL_ENABLED:-false}
-      MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
-      MAIL_PORT: ${MAIL_PORT:-587}
+      VERIFICACION_REQUERIDA: ${VERIFICACION_REQUERIDA:-true}
+      MAIL_ENABLED: ${MAIL_ENABLED:-true}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_SMTP_STARTTLS: ${MAIL_SMTP_STARTTLS:-false}
       MAIL_FROM: ${MAIL_FROM:-no-reply@condominios.local}
+      MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Condominios Acceso}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
       SECURITY_LOG_LEVEL: ${SECURITY_LOG_LEVEL:-INFO}
     volumes:
       - uploads_data:/app/uploads

@@ -9,32 +9,43 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
 
+import java.util.Locale;
+
 @Service
 public class NotificacionVerificacionService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificacionVerificacionService.class);
 
     private final JavaMailSender mailSender;
+    private final BrevoEmailClient brevoEmailClient;
     private final boolean mailEnabled;
     private final String fromAddress;
     private final String publicBaseUrl;
 
     public NotificacionVerificacionService(
             JavaMailSender mailSender,
+            BrevoEmailClient brevoEmailClient,
             @Value("${app.mail.enabled:false}") boolean mailEnabled,
             @Value("${app.mail.from:no-reply@condominios.local}") String fromAddress,
             @Value("${app.public-base-url:http://localhost:8080}") String publicBaseUrl
     ) {
         this.mailSender = mailSender;
+        this.brevoEmailClient = brevoEmailClient;
         this.mailEnabled = mailEnabled;
         this.fromAddress = fromAddress;
         this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
     }
 
     public void enviarVerificacion(VerificacionCorreoEvent evento) {
+        String destino = evento.correoDestino() == null ? "" : evento.correoDestino().trim();
+        if (destino.isEmpty() || destino.toLowerCase(Locale.ROOT).endsWith(".local")) {
+            log.info("[MAIL OMITIDO - DOMINIO .local] Verificación omitida para {}", destino);
+            return;
+        }
+
         if (!mailEnabled) {
             // El enlace lleva un secreto: no se escribe en los logs.
-            log.info("[MAIL DESHABILITADO] Verificación de correo pendiente para {}", evento.correoDestino());
+            log.info("[MAIL DESHABILITADO] Verificación de correo pendiente para {}", destino);
             return;
         }
 
@@ -61,17 +72,30 @@ public class NotificacionVerificacionService {
                 + "Si no esperabas este correo, ignóralo: nadie podrá usar la cuenta sin verificarlo.</div>"
                 + "</div></div>";
 
+        if (brevoEmailClient.estaConfigurado()) {
+            brevoEmailClient.enviar(
+                    fromAddress,
+                    destino,
+                    "Verifica tu correo para iniciar sesión",
+                    html,
+                    null,
+                    null,
+                    "verificación de correo"
+            );
+            return;
+        }
+
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, false, "UTF-8");
             helper.setFrom(fromAddress);
-            helper.setTo(evento.correoDestino());
+            helper.setTo(destino);
             helper.setSubject("Verifica tu correo para iniciar sesión");
             helper.setText(html, true);
             mailSender.send(message);
-            log.info("Correo de verificación enviado a {}", evento.correoDestino());
+            log.info("Correo de verificación enviado a {}", destino);
         } catch (Exception ex) {
-            log.error("No se pudo enviar el correo de verificación a {}: {}", evento.correoDestino(), ex.getMessage());
+            log.error("No se pudo enviar el correo de verificación a {}: {}", destino, ex.getMessage());
         }
     }
 }

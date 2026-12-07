@@ -12,10 +12,11 @@ services:
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /login
-    disk:
-      name: condominios-uploads
-      mountPath: /app/uploads
-      sizeGB: 1
+    # Render Free no admite discos persistentes; descomenta este bloque solo si cambias a plan: starter
+    # disk:
+    #   name: condominios-uploads
+    #   mountPath: /app/uploads
+    #   sizeGB: 1
     envVars:
       # Nota: Render entrega DATABASE_URL con prefijo postgres://; pega en DB_URL el formato JDBC:
       # jdbc:postgresql://<host>:5432/<database>
@@ -45,12 +46,18 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
+      - key: VERIFICACION_REQUERIDA
+        value: "true"
       - key: MAIL_ENABLED
         value: "true"
       - key: MAIL_HOST
         value: smtp.gmail.com
       - key: MAIL_PORT
         value: "587"
+      - key: MAIL_SMTP_AUTH
+        value: "true"
+      - key: MAIL_SMTP_STARTTLS
+        value: "true"
       - key: MAIL_USERNAME
         sync: false
       - key: MAIL_PASSWORD

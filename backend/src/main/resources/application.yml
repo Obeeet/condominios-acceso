@@ -1,13 +1,14 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
+  forward-headers-strategy: framework
 
 spring:
   application:
     name: condominios-backend
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/condominios_db}
-    username: ${DB_USERNAME:condominios_user}
-    password: ${DB_PASSWORD:cambia_esta_clave_en_env}
+    url: ${DB_URL:jdbc:postgresql://${PGHOST:localhost}:${PGPORT:5432}/${PGDATABASE:condominios_db}}
+    username: ${DB_USERNAME:${PGUSER:condominios_user}}
+    password: ${DB_PASSWORD:${PGPASSWORD:cambia_esta_clave_en_env}}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -35,6 +36,9 @@ spring:
           auth: ${MAIL_SMTP_AUTH:true}
           starttls:
             enable: ${MAIL_SMTP_STARTTLS:true}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 app:
   public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
@@ -58,6 +62,12 @@ app:
   mail:
     enabled: ${MAIL_ENABLED:false}
     from: ${MAIL_FROM:no-reply@condominios.local}
+    from-name: ${MAIL_FROM_NAME:Condominios Acceso}
+    brevo-api-key: ${BREVO_API_KEY:}
+  verificacion:
+    requerida: ${VERIFICACION_REQUERIDA:true}
+    token-horas: ${VERIFICACION_TOKEN_HORAS:24}
+    reenvio-segundos: ${VERIFICACION_REENVIO_SEGUNDOS:60}
 logging:
   level:
     org.springframework.security: ${SECURITY_LOG_LEVEL:INFO}
