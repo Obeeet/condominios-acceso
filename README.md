@@ -180,64 +180,7 @@ sequenceDiagram
 
 ---
 
-## Cómo Ponerlo a Andar
 
-### Opción A: Todo con Docker Compose — Windows, macOS (Intel / Apple Silicon) y Linux (Recomendada)
-
-1. Instala y abre **Docker Desktop** (Windows/macOS) o **Docker Engine + Compose** (Linux).
-2. *(Opcional)* Si quieres personalizar claves o activar Gmail real, copia `.env.example` a `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-   *(Sin `.env`, ya arranca listo con valores de desarrollo y bandeja local **Mailpit**).*
-3. Levanta PostgreSQL + Mailpit + Backend desde la raíz del repositorio:
-   ```bash
-   docker compose up --build
-   ```
-4. Abre en tu navegador:
-   - **Sistema:** http://localhost:8080/login
-   - **Bandeja de correo local (Mailpit):** http://localhost:8025 *(aquí llegan al instante los correos con QR, avisos y enlaces de verificación cuando usas la configuración local por defecto)*.
-
----
-
-### Opción B: Desarrollo local con IntelliJ IDEA / Terminal
-
-1. Levanta PostgreSQL y Mailpit desde `backend/`:
-   ```bash
-   docker compose -f backend/docker-compose.yml up -d
-   ```
-2. En **IntelliJ IDEA**:
-   - Abre la carpeta raíz `condominios-acceso` o importa `backend/pom.xml` como proyecto Maven.
-   - Verifica **Project SDK = Java 21**.
-   - En la configuración de ejecución de `BackendApplication`, agrega las variables de tu `.env` (o usa valores por defecto de desarrollo; si quieres ver correos en Mailpit local pon `MAIL_ENABLED=true`, `MAIL_HOST=localhost`, `MAIL_PORT=1025`, `MAIL_SMTP_AUTH=false`, `MAIL_SMTP_STARTTLS=false`).
-3. Ejecuta `BackendApplication` o compila con:
-   ```bash
-   cd backend && ./mvnw spring-boot:run
-   ```
-
----
-
-## Configuración de Correo Real (Gmail SMTP con Contraseña de Aplicación)
-
-Para enviar correos reales a bandejas Gmail/Outlook en la demo sin exponer tu contraseña principal:
-
-1. Entra a tu cuenta de Google -> **Seguridad** -> activa **Verificación en 2 pasos**.
-2. Busca **Contraseñas de aplicaciones**, crea una app llamada `Condominios` y copia la clave de 16 caracteres (sin espacios).
-3. En tu archivo `.env` (en la raíz del proyecto), sustituye el bloque de Mailpit por:
-   ```env
-   MAIL_ENABLED=true
-   MAIL_HOST=smtp.gmail.com
-   MAIL_PORT=587
-   MAIL_SMTP_AUTH=true
-   MAIL_SMTP_STARTTLS=true
-   MAIL_USERNAME=tu_correo@gmail.com
-   MAIL_PASSWORD=tu_app_password_de_16_caracteres
-   MAIL_FROM=tu_correo@gmail.com
-   ```
-   Y vuelve a levantar con `docker compose up -d`.
-> **Nota:** Las cuentas demo terminadas en `.local` omiten el envío SMTP automáticamente para no provocar rebotes. Para probar correos reales en la demo, crea un residente y/o visitante con un correo real desde el panel de `ADMIN` o Postman.
-
----
 
 ## Credenciales Iniciales de Demo (`DataSeeder`)
 
