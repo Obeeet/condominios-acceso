@@ -330,19 +330,6 @@ El proyecto incluye `backend/railway.json` y soporte automático de variables `P
    ```
    > **¿Por qué `BREVO_API_KEY` en Railway?** Los planes Free, Trial y Hobby (\$5) de Railway bloquean la salida SMTP tradicional (puertos `25`, `465`, `587`). Con la API gratuita de Brevo (300 correos/día) el backend envía correos reales por HTTPS (puerto `443`) sin pagar el plan Pro (\$20). Si subes a plan Pro, puedes borrar `BREVO_API_KEY` y usar tus variables `MAIL_HOST=smtp.gmail.com` y `MAIL_PORT=587`.
 
----
 
-## Despliegue en la Nube (Render)
 
-1. Conecta el repositorio en **Render** usando el archivo `render.yaml` (Blueprint) o creando un **Web Service (Docker)** apuntando a `./backend/Dockerfile` con contexto `./backend`. *(Nota: el plan Free no permite discos persistentes; si subes a `plan: starter`, descomenta el bloque `disk:` en `render.yaml` para persistir `/app/uploads` entre reinicios).*
-2. Crea una base **PostgreSQL** en Render y configura `DB_URL` en formato JDBC (`jdbc:postgresql://<host>:5432/<db>`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `PUBLIC_BASE_URL` (URL pública de Render), `GOOGLE_CLIENT_ID` (opcional) y tus variables `MAIL_*` de Gmail (o `BREVO_API_KEY` si usas plan Free).
-3. **Importante sobre correo en Render Free:** En el plan gratuito de Render los puertos SMTP salientes (`25`, `465`, `587`) suelen estar bloqueados. Usa `BREVO_API_KEY` para envío por HTTPS, o corre el proyecto localmente con `docker compose up --build`.
 
----
-
-## Guía Rápida para el Equipo (Documentación y Demo del Martes)
-
-- **Persona 1 (Arquitectura y Problema):** Presentar el problema de seguridad en casetas (bitácoras en papel, suplantación, paquetes perdidos) y los diagramas de Arquitectura y ER.
-- **Persona 2 (Demo en vivo - Flujo Residente y Visitas QR):** Crear invitación con correo real, mostrar el QR recibido, escanear en caseta y mostrar el aviso de llegada por correo.
-- **Persona 3 (Demo en vivo - Repartidores y Paquetería):** Registrar repartidor sin aviso con foto en caseta -> residente aprueba -> registrar paquete con foto -> marcar como entregado -> descargar ambos reportes PDF.
-- **Persona 4 (Pruebas "Cliente Tóxico" y Rendimiento):** Ejecutar carpeta `06 - Pruebas Cliente Tóxico` en Postman y `k6/k6_concurrencia_qr.js` demostrando cero errores 500 y resistencia a concurrencia/seguridad.
