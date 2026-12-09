@@ -69,9 +69,7 @@ public class ResidenteController {
     @GetMapping("/perfil")
     @PreAuthorize("hasRole('RESIDENTE')")
     public ResponseEntity<ResidenteResponse> miPerfil(Authentication authentication) {
-        return ResponseEntity.ok(
-                ResidenteResponse.fromEntity(residenteService.buscarPorCorreoUsuario(authentication.getName()))
-        );
+        return ResponseEntity.ok(residenteService.obtenerMiPerfil(authentication.getName()));
     }
 
     @PostMapping

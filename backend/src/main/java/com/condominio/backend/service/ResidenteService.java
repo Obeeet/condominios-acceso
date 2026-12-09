@@ -96,6 +96,11 @@ public class ResidenteService {
     }
 
     @Transactional(readOnly = true)
+    public ResidenteResponse obtenerMiPerfil(String correo) {
+        return ResidenteResponse.fromEntity(buscarPorCorreoUsuario(correo));
+    }
+
+    @Transactional(readOnly = true)
     public Residente buscarPorCorreoUsuario(String correo) {
         return residenteRepository.findByUsuarioCorreo(correo.trim().toLowerCase())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Perfil de residente no encontrado"));
